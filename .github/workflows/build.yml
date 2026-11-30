@@ -32,6 +32,7 @@ jobs:
           mkdir -p android/app/src/main/assets/www
           cp -r web/* android/app/src/main/assets/www/
           rm -f android/app/src/main/assets/www/sw.js
+          rm -rf android/app/src/main/assets/www/forge
       - name: Build
         run: gradle -p android assembleRelease --no-daemon --stacktrace
       - run: cp android/app/build/outputs/apk/release/app-release.apk kadr.apk

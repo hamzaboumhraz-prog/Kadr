@@ -3,7 +3,7 @@ RT.zoom = 1; RT.selAct = null; RT.popFor = null; RT.ctxCam = null;
 const LABW = () => innerWidth < 700 ? 80 : 108;
 function tlRows() { return ST.items.filter(s => s.kind !== 'prop' || (s.actions && s.actions.length)); }
 function itemColor(s) { return s.kind === 'human' ? (s.top || '#ccc') : (s.color || '#aaa'); }
-function actTypesFor(s) { return Object.entries(ACTS).filter(([k, a]) => a.who === 'all' || (a.who === 'living' && s.kind !== 'prop') || (a.who === 'human' && s.kind === 'human')); }
+function actTypesFor(s) { return Object.entries(ACTS).filter(([k, a]) => actOK(a, s)); }
 function flagStyle(f) {
   if (!f) return ['', ''];
   const L = f.list; if (L.includes('cross')) return ['bad', '×']; if (L.includes('jump') || L.includes('late')) return ['warn', '!']; if (L.includes('on')) return ['ok', '✓']; if (L.includes('same')) return ['', '='];

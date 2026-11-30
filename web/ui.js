@@ -229,7 +229,7 @@ function edProp(s) {
   <div class="row"><span>اللون</span>${sws('color', [PROPS[s.type].color].concat(CLOTH.slice(0, 9)), s.color, 'item')}</div></section>`;
 }
 function edActs(s) {
-  const types = Object.entries(ACTS).filter(([k, a]) => a.who === 'all' || (a.who === 'living' && s.kind !== 'prop') || (a.who === 'human' && s.kind === 'human'));
+  const types = Object.entries(ACTS).filter(([k, a]) => actOK(a, s));
   const rows = (s.actions || []).map((a, i) => {
     const picking = RT.pick && RT.pick.id === s.id && RT.pick.ai === i;
     let extra = '';

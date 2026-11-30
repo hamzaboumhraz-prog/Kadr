@@ -388,10 +388,10 @@ function makeHuman(s) {
     : { hr: .115, neck: .06, torso: .55, uLeg: .42, lLeg: .4, foot: .06, uArm: .3, fArm: .27, sh: fem ? .175 : .19, hipW: fem ? .102 : .095, lr: fem ? .047 : .052 };
   const hipH = P.uLeg + P.lLeg + P.foot, topH = hipH + P.torso * .86 + P.neck + P.hr * 2;
   const sc = (s.h / 100) / topH, bw = s.build || 1, r = P.hr, tl = P.torso;
-  const outer = s.outer && s.outer !== 'none' ? s.outer : null, oc = s.outerC || '#2f3b52', topC = outer ? oc : s.top;
+  const outer = s.outer && s.outer !== 'none' ? s.outer : null, vest = outer === 'vest', oc = s.outerC || '#2f3b52', topC = outer ? oc : s.top;
   const legC = s.btype === 'pants' || s.btype === 'shorts' ? s.bot : (s.btype === 'djellaba' ? s.top : s.skin);
   const shinC = s.btype === 'skirt' || s.btype === 'shorts' ? s.skin : legC;
-  const foreC = outer ? oc : s.sleeves ? s.top : s.skin, upC = outer ? oc : s.top;
+  const foreC = outer && !vest ? oc : s.sleeves ? s.top : s.skin, upC = outer && !vest ? oc : s.top;
   const sk = s.skin, acc = s.acc || {}, lipC = (() => { const c = new THREE.Color(sk).lerp(new THREE.Color('#c0645c'), fem ? .45 : .22); return '#' + c.getHexString(); })();
   const shoeC = s.shoe || (ch ? '#3a3a44' : '#2a211c');
   const root = G(), body = G(); root.add(body);
@@ -404,8 +404,9 @@ function makeHuman(s) {
   torso.scale.set(bw, 1, .64 * Math.max(1, bw)); spine.add(torso);
   const fz = sh * .93 * .64 * Math.max(1, bw);
   const collar = msh(new THREE.TorusGeometry(P.lr * 1.5, P.lr * .32, 8, 22), outer ? s.top : topC, MCLOTH); collar.rotation.x = Math.PI / 2; collar.position.y = tl * .885; collar.scale.set(bw, 1, .82); spine.add(collar);
-  if (outer) { const w = sh * .52 * bw, hh = tl * .34, vs = new THREE.Shape(); vs.moveTo(-w / 2, 0); vs.lineTo(w / 2, 0); vs.lineTo(0, -hh); vs.lineTo(-w / 2, 0); const v = new THREE.Mesh(new THREE.ShapeGeometry(vs), mat(s.top, MCLOTH)); v.position.set(0, tl * .84, fz + .004); v.rotation.x = -.2; spine.add(v);
-    [-1, 1].forEach(k => { const l = bx(sh * .2, tl * .3, .012, shade(oc, .82), k * sh * .2 * bw, tl * .7, fz + .006, MCLOTH); l.rotation.set(-.2, 0, k * .35); spine.add(l); }); }
+  if (outer) { const w = sh * (vest ? .6 : .52) * bw, hh = tl * (vest ? .46 : .34), vs = new THREE.Shape(); vs.moveTo(-w / 2, 0); vs.lineTo(w / 2, 0); vs.lineTo(0, -hh); vs.lineTo(-w / 2, 0); const v = new THREE.Mesh(new THREE.ShapeGeometry(vs), mat(s.top, MCLOTH)); v.position.set(0, tl * .84, fz + .004); v.rotation.x = -.2; spine.add(v);
+    if (vest) for (let i = 0; i < 4; i++) { const bt = sp(.0065, shade(oc, .55), 0, tl * (.36 - i * .085), fz * 1.005, { roughness: .4 }); bt.scale.z = .5; spine.add(bt); }
+    else [-1, 1].forEach(k => { const l = bx(sh * .2, tl * .3, .012, shade(oc, .82), k * sh * .2 * bw, tl * .7, fz + .006, MCLOTH); l.rotation.set(-.2, 0, k * .35); spine.add(l); }); }
   if (s.btype === 'pants' && !(outer === 'coat')) { const belt = msh(new THREE.TorusGeometry(hw * 1.55, .012, 6, 24), '#2a211c', { roughness: .5 }); belt.rotation.x = Math.PI / 2; belt.position.y = tl * .08; belt.scale.set(bw, 1, .7); spine.add(belt); }
   if (acc.tie) { const t = bx(sh * .13, tl * .36, .014, '#7a1f24', 0, tl * .64, fz + .012, MCLOTH); t.rotation.x = -.2; spine.add(t); }
   if (acc.backpack) { const bc = s.bagC || '#2f6f5f'; spine.add(bx(sh * 1.15 * bw, tl * .55, sh * .55, bc, 0, tl * .5, -fz - sh * .25, MCLOTH)); spine.add(bx(sh * .9 * bw, tl * .2, sh * .2, shade(bc, .8), 0, tl * .32, -fz - sh * .55, MCLOTH));

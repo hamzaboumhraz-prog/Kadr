@@ -181,8 +181,7 @@ function buildFromScript(J) {
       const exk = EXPRS[a.act] ? a.act : EXPR_AL[nk(a.act || '')]; if ((!type || type === 'laugh' && exk) && exk) { type = 'expr'; a.v = exk; } if (type === 'expr') a.v = EXPRS[a.v] ? a.v : EXPR_AL[nk(a.v || a.mood || a.face || '')] || 'happy';
       if (!type) { W(`${a._tag}: حركة غير معروفة «${a.act}»`); return; }
       const t = Math.max(0, +a._t.toFixed(2)), cur = evalItem(s, t, true);
-      const ok = ACTS[type] ? ACTS[type].who : 'all';
-      if (type !== 'retreat' && ((ok === 'human' && s.kind !== 'human') || (ok === 'living' && s.kind === 'prop'))) { W(`${a._tag}: «${s.name}» لا يستطيع «${ACTS[type].ar}»`); return; }
+      if (type !== 'retreat' && ACTS[type] && !actOK(ACTS[type], s)) { W(`${a._tag}: «${s.name}» لا يستطيع «${ACTS[type].ar}»`); return; }
       const A = { type, t, dur: +a.dur || ACT_DUR[type] || 1 };
       switch (type) {
         case 'walk': case 'run': {
@@ -213,6 +212,7 @@ function buildFromScript(J) {
         }
         case 'watch': { A.to = idOf(a.to); if (!A.to) { W(`${a._tag}: «${s.name}» يتابع شيئًا غير موجود`); return; } A.dur = +a.dur || Math.max(1, a._end - t); break; }
         case 'eyes': { const m = { left: 1, right: -1, up: 2, down: -2, center: 0 }; A.v = typeof a.v === 'number' ? a.v : m[nk(a.v || a.to)] != null ? m[nk(a.v || a.to)] : 1; break; }
+        case 'expr': A.v = a.v; break;
         default: if (a.v != null) A.v = +a.v;
       }
       if (a.line) { A.line = String(a.line); if (type === 'talk' && !a.dur) A.dur = lineDur(A.line); }

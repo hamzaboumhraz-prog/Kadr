@@ -350,6 +350,7 @@ function applyItem(o, s, t) {
   const st = evalItem(s, t);
   o.root.position.set(st.x, (s.kind !== 'human' ? s.y || 0 : 0) + st.jumpY * (o.kind === 'human' ? o.sc * 1.75 / 1.72 : o.kind === 'animal' ? .7 : 1), st.z); o.root.rotation.set(0, st.rot, 0);
   if (o.model) poseModel(o, st, t);
+  else if (o.pending) { /* a 3D model still loading: its placeholder box just follows the item */ }
   else if (o.kind === 'human') poseHuman(o, st, t);
   else if (o.kind === 'animal') poseAnimal(o, st, t);
   else if (o.wheels) o.wheels.forEach(w => w.rotation.x = st.gait / .34);

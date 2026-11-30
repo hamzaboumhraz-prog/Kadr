@@ -112,13 +112,13 @@ const ACTS = {
   look: { ar: 'يلتفت برأسه', who: 'living', g: 'face' },
   watch: { ar: 'يتابع بنظره', who: 'living', g: 'face', to: 1 },
   eyes: { ar: 'يحرّك عينيه', who: 'human', g: 'face' },
-  talk: { ar: 'يتكلم', who: 'human', g: 'face' },
-  laugh: { ar: 'يضحك', who: 'human', g: 'face' },
-  expr: { ar: 'تعبير الوجه', who: 'human', g: 'face' },
-  nod: { ar: 'يومئ بنعم', who: 'human', g: 'face' },
-  shake: { ar: 'يهزّ رأسه بلا', who: 'human', g: 'face' },
-  wave: { ar: 'يلوّح بيده', who: 'human', g: 'body' },
-  gesture: { ar: 'يشرح بيديه', who: 'human', g: 'body' },
+  talk: { ar: 'يتكلم', who: 'human', g: 'face', actor: 1 },
+  laugh: { ar: 'يضحك', who: 'human', g: 'face', actor: 1 },
+  expr: { ar: 'تعبير الوجه', who: 'human', g: 'face', actor: 1 },
+  nod: { ar: 'يومئ بنعم', who: 'human', g: 'face', actor: 1 },
+  shake: { ar: 'يهزّ رأسه بلا', who: 'human', g: 'face', actor: 1 },
+  wave: { ar: 'يلوّح بيده', who: 'human', g: 'body', actor: 1 },
+  gesture: { ar: 'يشرح بيديه', who: 'human', g: 'body', actor: 1 },
   point: { ar: 'يشير', who: 'human', g: 'body', pose: 'point' },
   clap: { ar: 'يصفّق', who: 'human', g: 'body' },
   raise: { ar: 'يرفع المنظار', who: 'human', g: 'body', pose: 'binoc' },
@@ -136,6 +136,8 @@ const ACTS = {
   lie: { ar: 'يستلقي أو ينام', who: 'living', g: 'pose', pose: 'lie' },
   stand: { ar: 'يقف / يعود', who: 'living', g: 'pose', pose: 'stand' }
 };
+/* who may do an action: GLB actors (realistic people from the library) get the face and gesture actions their model supports */
+function actOK(a, s) { return a.who === 'all' || (a.who === 'living' && s.kind !== 'prop') || (a.who === 'human' && (s.kind === 'human' || (!!a.actor && typeof isActor === 'function' && isActor(s)))); }
 const ACT_DUR = { expr: .5, watch: 2.5, browse: 1, read: 1, lean: 1, dress: 2.4, walk: 2, run: 1.5, jump: .8, turn: .8, look: .6, eyes: .4, talk: 2.4, laugh: 1.6, nod: 1, shake: 1, wave: 1.6, gesture: 2.4, point: .8, clap: 1.6, raise: 1.2, phone: 1, cross: .8, shock: .7, armsup: .7, dance: 3, sit: 1.2, bend: 1.6, lie: 1.4, stand: 1 };
 
 const CAST = {
@@ -224,7 +226,7 @@ const HAIRC = ['#1b1410', '#3a2418', '#6b4226', '#b07a3e', '#d9c08a', '#dcd7cd',
 const CLOTH = ['#ece5d6', '#1f2226', '#44502f', '#2f3b52', '#3d7bb8', '#b5523b', '#e7a83a', '#7a3b5a', '#8b7b5c', '#5d6f78', '#2f6f5f', '#c23b2e'];
 const HAIRS = { bald: 'أصلع', short: 'قصير', curly: 'مجعّد', long: 'طويل', ponytail: 'ذيل حصان', bun: 'كعكة', hijab: 'حجاب' };
 const BTYPES = { pants: 'سروال', shorts: 'شورت', skirt: 'تنورة', djellaba: 'جلابة' };
-const OUTERS = { none: 'بدون', jacket: 'سترة', coat: 'معطف أو وزرة' };
+const OUTERS = { none: 'بدون', jacket: 'سترة', vest: 'صدرية (جيلي)', coat: 'معطف أو وزرة' };
 const ACCS = { glasses: 'نظارات', cap: 'قبعة', strawhat: 'قبعة قش', fez: 'طربوش', beard: 'لحية', mustache: 'شارب', tie: 'ربطة عنق', backpack: 'حقيبة ظهر', cane: 'عكاز' };
 const CAM_COLORS = ['#f2a23a', '#79c4e6', '#ef7f37', '#b7e07a', '#e68ac4', '#efe3cf', '#9b8cff', '#5ad0b4'];
 

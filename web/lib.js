@@ -147,16 +147,42 @@ function buildModel(s) {
   const wrap = G(); wrap.rotation.y = (a.ry || 0) * D2R; wrap.add(inst); inst.scale.setScalar(k); inst.position.set(-M.cx * k, M.ground * k, -M.cz * k);
   inst.traverse(o => { o.userData.shared = 1; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = !o.isSkinnedMesh; } });
   root.add(wrap);
-  const o = { root, kind: s.kind, model: true, clips: M.clips, sc: 1, h: a.h || M.h0 };
+  const o = { root, kind: s.kind, model: true, clips: M.clips, sc: 1, h: a.h || M.h0, morphs: [], seed: ((s.id || '').length * 7) % 13 };
+  inst.traverse(n => { if (n.isMesh && n.morphTargetDictionary && n.morphTargetInfluences) o.morphs.push(n); if (n.isBone && !o.head && /^(mixamorig:?)?head$/i.test(n.name)) o.head = n; if (n.isBone && !o.neck && /^(mixamorig:?)?neck$/i.test(n.name)) o.neck = n; });
+  const hb = o.head || o.neck; if (hb) o.headQ0 = hb.quaternion.clone();
   if (M.clips.length) { o.mixer = new THREE.AnimationMixer(inst); o.acts = {}; M.clips.forEach(c => o.acts[c.name] = o.mixer.clipAction(c)); }
   return o;
 }
+const isActor = s => { if (!s || !isLib(s.type)) return false; const a = LIB.items[s.type.slice(4)]; return !!(a && a.fmt === 'glb' && a.kind === 'person'); };
+/* realistic actors: ARKit face shapes (as made by MetaPerson, Ready Player Me, Character Creator, Meshy…) driven by Kadr's expressions, speech and blinking */
+function faceModel(o, st, t) {
+  if (!o.morphs.length) return;
+  const X = st.ex || {}, c = X.corner || 0, bi = X.browIn || 0, by = X.browY || 0, lid = X.lid || 0, mw = X.mouthW || 0;
+  const lip = st.recAmp != null ? Math.min(1, st.recAmp) : st.line ? visemeOpen(st.line, st.lineP) * st.talk : st.talk * (.5 + .5 * Math.sin(st.fx * 15)) * (.55 + .45 * Math.sin(st.fx * 5.3 + 1));
+  const laugh = (st.laugh || 0) * (.65 + .2 * Math.sin((st.fx || 0) * 18)), blink = blinkAt(t, o.seed);
+  const W = {
+    jawOpen: Math.max(X.open || 0, lip * .55, laugh * .6), mouthClose: 0,
+    mouthSmileLeft: Math.max(0, c, laugh), mouthSmileRight: Math.max(0, c, laugh), cheekSquintLeft: Math.max(0, c * .45, laugh * .6), cheekSquintRight: Math.max(0, c * .45, laugh * .6),
+    mouthFrownLeft: Math.max(0, -c), mouthFrownRight: Math.max(0, -c),
+    browInnerUp: Math.max(0, bi) + Math.max(0, by * 5), browOuterUpLeft: Math.max(0, by * 8), browOuterUpRight: Math.max(0, by * 8),
+    browDownLeft: Math.max(0, -bi) + Math.max(0, -by * 10), browDownRight: Math.max(0, -bi) + Math.max(0, -by * 10),
+    eyeSquintLeft: Math.max(0, lid), eyeSquintRight: Math.max(0, lid), eyeWideLeft: Math.max(0, -lid), eyeWideRight: Math.max(0, -lid),
+    eyeBlinkLeft: Math.max(blink, Math.max(0, lid) * .25), eyeBlinkRight: Math.max(blink, Math.max(0, lid) * .25),
+    mouthStretchLeft: Math.max(0, mw), mouthStretchRight: Math.max(0, mw), mouthPucker: Math.max(0, -mw * .8) + lip * .12 * Math.max(0, Math.sin((st.fx || 0) * 7)),
+    mouthFunnel: lip * .18 * Math.max(0, Math.sin((st.fx || 0) * 4.3 + 2)), noseSneerLeft: c < 0 && bi < 0 ? Math.min(-c, -bi) * .7 : 0, noseSneerRight: c < 0 && bi < 0 ? Math.min(-c, -bi) * .7 : 0
+  };
+  for (const m of o.morphs) { const D = m.morphTargetDictionary, I = m.morphTargetInfluences; for (const k in W) { const i = D[k]; if (i !== undefined) I[i] = Math.min(1, W[k]); } }
+}
 function poseModel(o, st, t) {
   if (!o.mixer || !o.clips.length) return;
-  const mv = st.gA > .05, pick = re => o.clips.find(c => re.test(c.name));
-  const clip = (mv ? (st.run ? pick(/run|gallop|sprint/i) : null) || pick(/walk|move|trot/i) || pick(/run/i) : pick(/idle|stand|breath|rest/i)) || o.clips[0];
+  const mv = st.gA > .05, pick = re => o.clips.find(c => re.test(c.name)), P = st.pose || {};
+  const sit = !mv && ((st.asit || 0) > .5 || P.lKnee > .8 || P.rKnee > .8) && pick(/sit/i), wave = !mv && st.wave > .15 && pick(/wave/i), talk = !mv && st.talk > .2 && pick(/talk|speak|gesture/i);
+  const clip = (mv ? (st.run ? pick(/run|gallop|sprint/i) : null) || pick(/walk|move|trot/i) || pick(/run/i) : sit || wave || talk || pick(/idle|stand|breath|rest/i)) || o.clips[0];
   if (o.cur !== clip) { o.mixer.stopAllAction(); o.cur = clip; o.act = o.acts[clip.name]; o.act.play(); }
-  const d = clip.duration || 1, tt = mv ? (st.gait || 0) / Math.max(.3, (o.h || 1.7) * (st.run ? 1.3 : .8)) * d : t; o.act.time = ((tt % d) + d) % d; o.mixer.update(0);
+  const d = clip.duration || 1, tt = mv ? (st.gait || 0) / Math.max(.3, (o.h || 1.7) * (st.run ? 1.3 : .8)) * d : clip === wave ? (st.waveT || 0) : t; o.act.time = ((tt % d) + d) % d; const hb = o.head || o.neck; if (hb && o.headQ0) hb.quaternion.copy(o.headQ0); o.mixer.update(0);
+  /* head: look / watch / nod / shake on top of the clip */
+  if (hb) { hb.rotation.y += P.neckY || 0; hb.rotation.x += (P.neckX || 0) + (st.ex && st.ex.neck || 0); hb.rotation.z += P.neckZ || 0; }
+  if (o.morphs && o.morphs.length) faceModel(o, st, t);
 }
 /* ---------- importing files into the library ---------- */
 function libPick() { const f = $('#libIn'); f.value = ''; f.click(); }
@@ -230,7 +256,8 @@ function libGallery() {
   const kindAr = { prop: 'شيء', animal: 'حيوان', person: 'شخص' }, sw = a => a.fmt === 'glb' ? 'linear-gradient(135deg,#f2a23a,#7a3b2a)' : a.color || (a.floor && a.floor.color) || '#9a8a74';
   const del = a => `<button class="mini" data-lib="del" data-v="${a.id}" aria-label="حذف ${esc(a.name)} من المكتبة">${IC.trash}</button>`;
   return `<p class="note">استورد ديكورًا كاملًا أو عنصرًا أو حيوانًا أو شخصًا من ملف كادر (أصنعه لك من وصف)، أو نموذجًا ثلاثي الأبعاد بصيغة <bdi dir="ltr">.glb</bdi>.</p>
-  <div class="btns"><button class="btn pri" data-lib="pick">${IC.file} استيراد ملف</button></div>
+  <div class="btns"><button class="btn pri" data-lib="pick">${IC.file} استيراد ملف</button>${window.AndroidBridge ? '' : `<a class="btn" href="forge/index.html" style="text-decoration:none;color:inherit">${IC.walk} مصنع الشخصيات</a>`}</div>
+  ${window.AndroidBridge ? '' : '<p class="note">«مصنع الشخصيات» يحوّل صورة شخص إلى شخصية: بقياساته وألوانه، أو مجسّمًا واقعيًا، ويجهّز نماذج GLB لكادر.</p>'}
   ${sets.length ? `<h4 class="sub">أماكن (ديكورات ثابتة)</h4><div class="grid3">${sets.map(a => `<div class="libtile"><button class="tile${ST && ST.env === 'lib:' + a.id ? ' on' : ''}" data-act="env" data-v="lib:${a.id}"><span class="sw" style="background:${sw(a)}"></span><span>${esc(a.name)}</span><small>${a.fmt === 'glb' ? '3D · ' : ''}مكان</small></button>${del(a)}</div>`).join('')}</div>` : ''}
   ${all.length ? `<h4 class="sub">عناصر</h4><div class="grid3">${all.map(a => `<div class="libtile"><button class="tile" data-act="add" data-v="lib:${a.id}"><span class="sw" style="background:${sw(a)}"></span><span>${esc(a.name)}</span><small>${a.fmt === 'glb' ? '3D · ' : ''}${kindAr[a.kind] || ''}</small></button>${del(a)}${a.fmt === 'glb' && a.kind === 'prop' ? `<button class="mini toset" data-lib="toset" data-v="${a.id}" title="اجعله مكانًا ثابتًا">مكان</button>` : ''}</div>`).join('')}</div>` : ''}
   ${!sets.length && !all.length ? '<p class="note" style="margin-top:10px">مكتبتك فارغة بعد.</p>' : ''}`;

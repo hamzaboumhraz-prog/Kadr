@@ -143,11 +143,13 @@
 
 **الحيوان** (`animal`): `animal: { "base": "dog" | "cat" | "horse" | "sheep" | "camel" | "donkey", ...تعديلات }` حيث `L` طول الجسم، `R` سُمكه، `leg` طول القوائم، `hr` حجم الرأس، `neck` طول الرقبة، `snout` الخطم، `tail` الذيل، `horns` (طول القرنين)، `hornC`، `beard`، `wool`، `hump`، `longEars`. اللون من `color`.
 
-**الشخص** (`person`): `person: { "h": 174, "build": 1, "skin": "#b98a66", "hair": "short|long|curly|bun|ponytail|hijab|bald", "hairC", "top", "bot", "btype": "pants|skirt|shorts|djellaba", "sleeves": 0|1, "outer": "jacket|coat", "outerC", "acc": { "fez": 1, "beard": 1, "mustache": 1, "glasses": 1, "cap": 1, "strawhat": 1, "tie": 1, "cane": 1, "backpack": 1 } }`
+**الشخص** (`person`): `person: { "h": 174, "build": 1, "skin": "#b98a66", "hair": "short|long|curly|bun|ponytail|hijab|bald", "hairC", "top", "bot", "btype": "pants|skirt|shorts|djellaba", "sleeves": 0|1, "outer": "jacket|vest|coat", "outerC" (`vest` صدرية فوق القميص: الصدر بلون `outerC` والذراعان بلون `top`), "sex": "m|f", "shoe", "acc": { "fez": 1, "beard": 1, "mustache": 1, "glasses": 1, "cap": 1, "strawhat": 1, "tie": 1, "cane": 1, "backpack": 1 } }`
 
 ## النماذج ثلاثية الأبعاد (`.glb`)
 
 يقبل كادر أيضًا نماذج `.glb` (من Blender أو مواقع النماذج المجانية مثل Sketchfab وPoly Pizza وMixamo). عند الاستيراد تختار: الاسم، النوع (مكان كامل، شيء، حيوان، شخص)، الحجم، واتجاه الوجه. النموذج الكبير (أعرض من 5 أمتار) يُقترح تلقائيًا كـ«مكان كامل»: يصبح مكانًا ثابتًا مثل أماكن التطبيق، وتختفي سقوفه حين تنظر من فوق.
+
+**الممثلون الواقعيون:** نموذج «شخص» فيه هيكل عظمي وأشكال وجه بأسماء ARKit (مثل نماذج MetaPerson وCharacter Creator وMeshy) يتكلم ويعبّر بوجهه داخل كادر: `talk` يحرّك الفك والشفتين، و`expr` يحرك الحاجبين والعينين والفم، والرمش تلقائي. والحركات المسماة `talk` و`sit` و`wave` تُشغَّل حين يتكلم أو يجلس أو يلوّح، و`look` و`nod` و`shake` تدير رأسه فوق الحركة.
 
 **القفل:** كل عنصر يمكن قفله من شريطه (🔒) فلا يتحرك ولا يدور ولا يتغير حجمه، واللمس عليه يحرّك الكاميرا. العناصر الكبيرة جدًا تُضاف مقفلة. في ملفات السيناريو: `"lock": true`. إذا كان في النموذج حركات مسماة `walk` أو `run` أو `idle` فكادر يشغلها تلقائيًا حين يمشي العنصر أو يركض أو يقف، بإيقاع خطواته.
 
