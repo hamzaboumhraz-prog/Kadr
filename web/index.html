@@ -290,6 +290,14 @@ body.cine .dmode,body.stage .dmode,.dmode[hidden]{display:none}
 .recbox{text-align:center}.recline{font-size:18px;margin:4px 0 14px}.recbtn{width:84px;height:84px;border-radius:50%;border:3px solid var(--amb);background:transparent;display:grid;place-items:center;margin:6px auto;cursor:pointer}.recbtn span{width:44px;height:44px;border-radius:50%;background:#d8433a;transition:all .2s}.recbtn.on span{width:30px;height:30px;border-radius:6px}.rect{margin:8px 0 4px;font-variant-numeric:tabular-nums}
 .sndrow{display:grid;grid-template-columns:1fr 46px;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.sndrow small{color:var(--mut)}.sndrow label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut)}.sndrow input[type=number]{width:64px}.sndrow .mini{grid-row:1/3;grid-column:2}.mini.mic{opacity:.85}
 .meter{background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0}.meter .mrow{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin:3px 0}.meter .mrow b{font-size:18px;color:var(--amb)}.meter .mparts{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mut);margin:6px 0}.kdot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;border:1px solid var(--line)}.sunbox{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}.sunbox input[type=date]{background:var(--pan2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px}
+#vcam{position:absolute;inset:0;z-index:6;pointer-events:none;font:600 13px "IBM Plex Sans Arabic",sans-serif;color:#f5e9db}#vcam>*{pointer-events:auto}
+#vcam .vtop{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(15,7,6,.75);border-radius:12px;padding:4px 6px;max-width:94%}#vcam .vtop span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vcam button{background:rgba(15,7,6,.75);color:#f5e9db;border:1px solid rgba(245,233,219,.25);border-radius:10px;min-height:38px;padding:0 12px;font:inherit}
+#vcam .stick{position:absolute;bottom:18px;left:18px;width:118px;height:118px;border-radius:50%;background:rgba(15,7,6,.45);border:2px solid rgba(245,233,219,.35);touch-action:none;display:grid;place-items:center}#vcam .stick.r{left:auto;right:18px}#vcam .stick i{width:46px;height:46px;border-radius:50%;background:rgba(242,162,58,.85);transition:transform .05s}#vcam .stick small{position:absolute;bottom:-20px;color:#f5e9db;text-shadow:0 1px 2px #000}
+#vcam .vside{position:absolute;right:18px;bottom:160px;display:flex;flex-direction:column;gap:6px}
+#vcam .vrec{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:74px;height:74px;border-radius:50%;border:3px solid #f5e9db;padding:0;display:grid;place-items:center}#vcam .vrec span{width:46px;height:46px;border-radius:50%;background:#d8433a;transition:all .2s}#vcam .vrec.on span{width:28px;height:28px;border-radius:6px}
+body.vcam .srcbar,body.vcam .ctx,body.vcam .hint,body.vcam .dmode{display:none!important}
+body.vcam .mon{position:fixed;inset:0;z-index:150;border-radius:0;border:0;min-height:0;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto}body.vcam .mon::before,body.vcam .mon::after{display:none}
 details.more{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 10px;background:#1a0c0a}
 details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600;color:var(--mut)}
 details.more[open] summary{color:var(--ink)}
@@ -421,10 +429,12 @@ body.homeon #app{visibility:hidden}
 <script src="export.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
+<script src="places.js"></script>
 <script src="lib.js"></script>
 <script src="audio.js"></script>
 <script src="light.js"></script>
 <script src="look.js"></script>
+<script src="vcam.js"></script>
 <script src="plan.js"></script>
 <script src="project.js"></script>
 <script src="script.js"></script>

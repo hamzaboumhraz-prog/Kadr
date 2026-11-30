@@ -40,7 +40,7 @@ function init3D() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.autoClear = false;
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
   scene = new THREE.Scene();
-  SKY = makeSky(); scene.add(SKY.mesh); scene.onBeforeRender = (r, sc, cam) => { cutWalls(cam); if (cam === dirCam) cutOccluders(cam); else uncutOccluders(); }; pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); ENVSKY = makeSky(true); envScene.add(ENVSKY.mesh);
+  SKY = makeSky(); scene.add(SKY.mesh); scene.onBeforeRender = (r, sc, cam) => { cutWalls(cam); if (cam === dirCam) cutOccluders(cam); else uncutOccluders(); if (window.plateHook && !(typeof AR !== 'undefined' && AR.session)) plateHook(cam); }; pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); ENVSKY = makeSky(true); envScene.add(ENVSKY.mesh);
   hemi = new THREE.HemisphereLight(0xffffff, 0x444444, .6); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xffffff, .9); sun.castShadow = true;
   const ms = innerWidth < 700 ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms);
@@ -440,7 +440,8 @@ function applyMove(R, c, p, tn) {
   }
 }
 function lookPoint(id, t) { const L = lmOf(id, t); if (!L) return null; return L.human ? L.eye.clone().lerp(L.chin, .3) : V3(L.base.x, L.foot + L.H * .6, L.base.z); }
-function computeFree(cfg, p, tn) {
+function computeFree(cfg, p, tn, tb) {
+  const pp = window.pathPose && cfg.path ? pathPose(cfg, tn - (tb == null ? tn : tb)) : null; if (pp) cfg = Object.assign({}, cfg, pp, { look: null, move: 'static' });
   const asp = aspV(), fv = lensFov(cfg.lens || 35, asp); let yaw = (cfg.yaw || 0) * D2R, pit = clamp(cfg.pitch || 0, -89, 89) * D2R;
   const P = V3(cfg.px || 0, cfg.py == null ? 1.5 : cfg.py, cfg.pz || 0); let D = cfg.fd || 4;
   if (cfg.look) { const Q = lookPoint(cfg.look, tn); if (Q) { const v = Q.sub(P), h = Math.hypot(v.x, v.z); if (v.length() > .05) { yaw = Math.atan2(v.x, v.z); pit = Math.atan2(v.y, h); D = clamp(v.length(), .3, 60); } } }
@@ -459,7 +460,7 @@ function aimPoint(id) { const L = lmOf(id, RT.t); if (!L) return null; return L.
 function camFollow(cfg) { return cfg.move === 'track' ? 'move' : (cfg.follow || 'pan'); }
 function computeCam(cfg, p, tb, tn) {
   if (!cfg) return null;
-  if (cfg.mode === 'free') return computeFree(cfg, p, tn);
+  if (cfg.mode === 'free') return computeFree(cfg, p, tn, tb);
   const fol = camFollow(cfg); let R;
   if (fol === 'move') R = baseCam(cfg, tn);
   else if (fol === 'off' || Math.abs(tn - tb) < 1e-4) R = baseCam(cfg, tb);
@@ -713,7 +714,7 @@ function draw() {
       mixEl.style.opacity = mixA; vp(0, 0, W, H, H); renderer.clear();
     } else mixEl.style.opacity = 0;
     if (R) { composeCam(shotCam, R); vp(fx, fy, fw, fh, H); renderShot(renderer, shotCam, fw, fh, () => vp(fx, fy, fw, fh, H)); fadeQuad(fadeA); }
-    if (!document.body.classList.contains('cine')) {
+    if (!document.body.classList.contains('cine') && !document.body.classList.contains('vcam')) {
       const pr = pipRect(W, H, 1.6); RT.pipR = pr; dirCam.aspect = pr.w / pr.h; dirCam.updateProjectionMatrix();
       vp(pr.x, pr.y, pr.w, pr.h, H); renderer.setClearColor(0x140908, 1); renderer.clear(); renderer.render(scene, dirCam);
     } else RT.pipR = null;
@@ -917,10 +918,10 @@ function settleItem(s) {
 /* director's view: walls of an imported 3D place that stand between the eye and the action step aside */
 const _bx = new THREE.Box3(), _ray = new THREE.Ray(), _hit = new THREE.Vector3();
 function cutOccluders(cam) {
-  const a = isLib(ST.env) && LIB.items[ST.env.slice(4)]; if (!a || a.fmt !== 'glb' || !envG) return;
+  const a = isLib(ST.env) && LIB.items[ST.env.slice(4)]; if (!a || !envG) return; const glb = a.fmt === 'glb';
   const T = V3(ORB.tx, Math.max(.9, ORB.ty || .9), ORB.tz), d = cam.position.distanceTo(T); _ray.origin.copy(cam.position); _ray.direction.copy(T).sub(cam.position).normalize();
   envG.traverse(m => {
-    if (!m.isMesh || m.userData.roofY != null || m.userData.cut) return;
+    if (!m.isMesh || m.userData.roofY != null || (glb && m.userData.cut)) return;
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _bx.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
     const tall = _bx.max.y - _bx.min.y > 1.2, inside = _bx.containsPoint(T) || _bx.containsPoint(cam.position);
     const block = tall && !inside && _ray.intersectBox(_bx, _hit) && cam.position.distanceTo(_hit) < d - .4;

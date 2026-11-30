@@ -121,7 +121,12 @@ function commit() {
 function undo() { if (HIST.i > 0) { HIST.i--; ST = JSON.parse(HIST.s[HIST.i]); save(); refreshWorld(); renderAll(); toast('تراجع'); } }
 function redo() { if (HIST.i < HIST.s.length - 1) { HIST.i++; ST = JSON.parse(HIST.s[HIST.i]); save(); refreshWorld(); renderAll(); } }
 function setState(S, msg) { ST = normalize(S); RT.t = 0; RT.src = 'edit'; RT.sel = null; RT.selShot = null; RT.cam = ST.cams[0] ? ST.cams[0].id : null; RT.quiz = null; RT.camPrevOn = false; RT.view = 'cam'; fitOrbit(); commit(); if (msg) toast(msg); }
-function fitOrbit() { const e = ENVS[ST.env] || ENVS.studio; ORB.r = e.r; ORB.tx = 0; ORB.tz = 0; ORB.ty = .9; ORB.th = .75; ORB.ph = e.ph || .55; orbSnap(); RT.dirty = true; }
+/* frame the people and things of the scene (or the middle of the place when it is empty) */
+function fitOrbit() {
+  const e = ENVS[ST.env] || ENVS.studio, its = ST.items.filter(s => !(PROPS[s.type] && PROPS[s.type].light)); let cx = 0, cz = 0, r = e.r;
+  if (its.length) { its.forEach(s => { cx += s.x; cz += s.z; }); cx /= its.length; cz /= its.length; const spread = Math.max(...its.map(s => Math.hypot(s.x - cx, s.z - cz))); if (isLib(ST.env) || Math.hypot(cx, cz) > 3) r = clamp(spread * 2.2 + 6, 6, e.r); }
+  ORB.r = r; ORB.tx = +cx.toFixed(2); ORB.tz = +cz.toFixed(2); ORB.ty = .9; ORB.th = .75; ORB.ph = e.ph || .55; orbSnap(); RT.dirty = true;
+}
 
 /* ---------- toast, modal, hint ---------- */
 let toastT = null;
@@ -153,7 +158,7 @@ function pScene() {
   <section><h3>نسبة العرض <small>Aspect ratio</small></h3><div class="chips">${ASPECTS.map(a => chip(`<bdi dir="ltr">${a.k}</bdi> <small>${a.ar}</small>`, ST.aspect === a.k, `data-act="aspect" data-v="${a.k}"`)).join('')}</div></section>
   <section><h3>خلفية من صورة</h3><p class="note">صوّر مكانًا حقيقيًا بهاتفك وضعه خلف المشهد كخلفية مسطّحة، مثل الخلفيات المرسومة في الاستوديوهات. المكان لا يتحول إلى مجسّم، لكنك ترى شخصياتك وكادراتك أمامه. تعمل أفضل مع «استوديو فارغ» أو الأماكن المفتوحة.</p>
   <div class="btns"><label class="btn">${IC.img} اختر صورة<input type="file" id="bdFile" accept="image/*" hidden></label>${RT.bdImg ? `<button class="btn danger" data-act="bdDel">إزالة الخلفية</button>` : ''}</div>
-  ${RT.bdImg && ST.bd ? `<div class="row"><span>الوضع</span><div class="chips">${chip('خلف الهدف دائمًا', ST.bd.follow, 'data-act="bdMode" data-v="1"')}${chip('ثابتة في المكان', !ST.bd.follow, 'data-act="bdMode" data-v="0"')}</div></div>${rng('المسافة', 'dist', 2, 60, 1, ST.bd.dist, 'bd')}${!ST.bd.follow ? rng('الارتفاع', 'size', 3, 40, 1, ST.bd.size, 'bd') : ''}` : ''}</section>
+  ${RT.bdImg && ST.bd ? `<div class="row"><span>الوضع</span><div class="chips">${chip('خلف الهدف دائمًا', ST.bd.follow, 'data-act="bdMode" data-v="1"')}${chip('ثابتة في المكان', !ST.bd.follow && ST.bd.mode !== 'plate', 'data-act="bdMode" data-v="0"')}${chip('خلفية الكادر كاملة', ST.bd.mode === 'plate', 'data-act="bdPlate"')}</div></div>${rng('المسافة', 'dist', 2, 60, 1, ST.bd.dist, 'bd')}${!ST.bd.follow ? rng('الارتفاع', 'size', 3, 40, 1, ST.bd.size, 'bd') : ''}` : ''}</section>
   <section><h3>أدوات الكادر</h3><div class="chips">${chip('شبكة الأثلاث', ST.ov.thirds, 'data-act="ov" data-v="thirds"')}${chip('الهامش الآمن', ST.ov.safe, 'data-act="ov" data-v="safe"')}${chip('بطاقة اللقطة', ST.ov.lbl, 'data-act="ov" data-v="lbl"')}${chip('ترجمة الحوار', ST.ov.subs !== 0, 'data-act="ov" data-v="subs"')}${chip('صوت الحوار', VOICE.on, 'data-act="voice"')}</div></section>
   <section><h3>المشروع</h3><p class="note">${PRJ ? `«${esc(PRJ.name)}»، المشهد ${PRJ.cur + 1} من ${PRJ.scenes.length}. ` : ''}كل مشهد له مكانه وشخصياته ولقطاته، ويُحفظ كل شيء تلقائيًا في هذا الجهاز. احفظه كملف لتنقله إلى جهاز آخر أو ترسله لتلامذتك.</p><div class="btns"><button class="btn" data-act="scenes">${IC.scenes} المشاهد</button><button class="btn" data-act="saveFile">${IC.dl} احفظ المشروع كملف</button><button class="btn" data-act="home">${IC.home} كل المشاريع</button></div></section>${appSection()}`;
 }
@@ -171,12 +176,12 @@ function lightSection() {
 const ICATS = [['people', 'أشخاص'], ['animals', 'حيوانات'], ['things', 'أشياء'], ['lights', 'أضواء']];
 function pItems() {
   const s = itemById(RT.sel); let gal;
-  const std = ([k]) => !isLib(k);
+  const std = ([k]) => !isLib(k) || !!(LIB.items[k.slice(4)] && LIB.items[k.slice(4)].builtin);
   if (ITEMCAT === 'people') gal = `<div class="grid3">${Object.entries(CAST).filter(std).map(([k, c]) => `<button class="tile" data-act="add" data-v="${k}">${personIcon(c)}<span>${c.ar}</span></button>`).join('')}</div>`;
   else if (ITEMCAT === 'animals') gal = `<div class="grid5">${Object.entries(ANIMALS).filter(std).map(([k, a]) => `<button class="tile" data-act="add" data-v="${k}"><span class="sw" style="background:${a.color};border-radius:50%"></span><span>${a.ar}</span></button>`).join('')}</div>`;
   else if (ITEMCAT === 'lights') gal = `<div class="grid3">${Object.entries(PROPS).filter(([k, p]) => p.light).map(([k, p]) => `<button class="tile" data-act="add" data-v="${k}"><span class="sw" style="background:radial-gradient(#fff3d6,#f2a23a 60%,#3a2a20)"></span><span>${p.ar}</span></button>`).join('')}<button class="tile" data-act="threePt"><span class="sw" style="background:conic-gradient(#ffcf9a 0 33%,#fff1dc 0 66%,#dce9ff 0)"></span><span>إضاءة ثلاثية</span></button></div>`;
   else if (ITEMCAT === 'mine') gal = typeof libGallery === 'function' ? libGallery() : '';
-  else gal = `<div class="grid3">${Object.entries(PROPS).filter(([k, p]) => !p.light && !isLib(k)).map(([k, p]) => `<button class="tile" data-act="add" data-v="${k}"><span class="sw" style="background:${p.color}"></span><span>${p.ar}</span></button>`).join('')}</div>`;
+  else gal = `<div class="grid3">${Object.entries(PROPS).filter(([k, p]) => !p.light && std([k])).map(([k, p]) => `<button class="tile" data-act="add" data-v="${k}"><span class="sw" style="background:${p.color}"></span><span>${p.ar}</span></button>`).join('')}</div>`;
   const cats = ICATS.concat(typeof libGallery === 'function' ? [['mine', 'مكتبتي']] : []);
   return `<section><h3>أضف إلى المشهد</h3><div class="chips seg1">${cats.map(([k, t]) => chip(t, ITEMCAT === k, `data-act="icat" data-v="${k}"`)).join('')}</div><div style="margin-top:10px">${gal}</div></section>
   <section><h3>في المشهد <small>${ST.items.length}</small></h3>${listChips(ST.items)}</section>
@@ -252,7 +257,7 @@ function sizeK(c) { return !c ? '' : c.mode === 'free' ? 'FREE' : c.size; }
 function sizeCat(c) { return !c ? 0 : c.mode === 'free' ? 1 : SZ[c.size].cat; }
 function pCams() {
   let c = camById(RT.cam) || ST.cams[0]; if (c) RT.cam = c.id;
-  const head = `<section><h3>الكاميرات</h3><div class="chips">${ST.cams.map((k, i) => chip(`<span class="dot" style="background:${CAM_COLORS[i % 8]}"></span><b>${k.name}</b> <small>${sizeAr(k)}</small>`, c && k.id === c.id, `data-act="selCam" data-v="${k.id}"`)).join('')}</div>
+  const head = (window.vcamSection ? vcamSection() : '') + `<section><h3>الكاميرات</h3><div class="chips">${ST.cams.map((k, i) => chip(`<span class="dot" style="background:${CAM_COLORS[i % 8]}"></span><b>${k.name}</b> <small>${sizeAr(k)}</small>`, c && k.id === c.id, `data-act="selCam" data-v="${k.id}"`)).join('')}</div>
   <div class="btns" style="margin-top:10px"><button class="btn" data-act="newCam">${IC.plus} كاميرا على شخصية</button><button class="btn" data-act="newFree">${IC.plus} كاميرا حرة</button></div></section>`;
   if (!c) return head + `<section><p class="note">الكاميرا على شخصية تتبع حجمها وزاويتها تلقائيًا. الكاميرا الحرة تضعها أنت في أي مكان، وتدخل الشخصيات إلى كادرها.</p></section>`;
   const mode = c.mode || 'single', free = mode === 'free', ofs = mode === 'ots' || mode === 'pov', mv = MV[c.move];
@@ -509,7 +514,7 @@ function onPanelClick(e) {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (e.target.closest('select,input,textarea') && b.dataset.act === 'selShot') return;
   const A = b.dataset.act, v = b.dataset.v, sel = itemById(RT.sel), cam = camById(RT.cam);
-  if (window.lightAct && lightAct(A, v)) return;
+  if (window.lightAct && lightAct(A, v)) return; if (window.vcamAct && vcamAct(A)) return;
   switch (A) {
     case 'env': ST.env = v; ST.light = ENVS[v].light; { const n = settleAll(); if (n) toast(`نقلتُ ${n} من العناصر كانت داخل ديكور المكان الجديد`); } fitOrbit(); commit(); break;
     case 'light': ST.light = v; ST.lt = {}; commit(); break;
@@ -529,7 +534,7 @@ function onPanelClick(e) {
     case 'aspect': ST.aspect = v; commit(); break;
     case 'ov': ST.ov[v] = v === 'subs' ? (ST.ov.subs === 0 ? 1 : 0) : ST.ov[v] ? 0 : 1; commit(); break;
     case 'bdDel': RT.bdImg = null; ST.bd = null; setBackdrop(null); try { localStorage.removeItem(bdKey()); } catch (e) { } commit(); break;
-    case 'bdMode': ST.bd.follow = +v; commit(); break;
+    case 'bdMode': ST.bd.follow = +v; ST.bd.mode = null; commit(); break;
     case 'scenes': SHEET.add = false; SHEET.del = null; openScenes(); break;
     case 'saveFile': exportProjectFile(PRJ); break;
     case 'home': showHome(); break;
@@ -652,7 +657,7 @@ function voiceTick(t0, t1) {
   ST.items.forEach(s => (s.actions || []).forEach(a => { if (a.type === 'talk' && a.line && !a.rec && a.t >= t0 && a.t < t1) { const k = s.id + '|' + a.t; if (!VOICE.said.has(k)) { VOICE.said.add(k); sayLine(a.line, a.dur); } } }));
 }
 function loop(now) {
-  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; orbStep(dt); if (RT.view === 'dir' && RT.dmode !== '2d' && KEYS.size) flyStep(dt);
+  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; if (typeof AR !== 'undefined' && AR.session) { requestAnimationFrame(loop); return; } orbStep(dt); if (window.vcamTick) vcamTick(dt); if (RT.view === 'dir' && RT.dmode !== '2d' && KEYS.size) flyStep(dt);
   if (RT.playing) {
     const t0 = RT.t; RT.t += dt; const end = totalDur(); voiceTick(t0 === 0 ? -1e-3 : t0, Math.min(RT.t, end));
     if (RT.t >= end) { const film = RT.film; if (film && filmNext()) { } else if (RT.loop && !film) { RT.t = 0; RT.lastShot = -1; VOICE.said.clear(); } else { RT.t = Math.max(0, end - .001); RT.playing = false; updTransport(); if (document.body.classList.contains('cine')) setTimeout(() => cine(false), 600); } }

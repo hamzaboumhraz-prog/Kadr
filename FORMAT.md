@@ -96,6 +96,7 @@
 
 - التنقّل: `walk` `run` (`to`، `stop` مسافة التوقف قبل العنصر، `speed`: `slow`/`fast`، `back`: يمشي إلى الخلف)، `retreat` (يتراجع، `dist`)، `jump`، `turn` (`to` أو `v` بالدرجات)
 - الرأس والوجه: `look` (`v` بالدرجات، أو `to` عنصر فيصبح `watch`)، `watch` (يتابع عنصرًا بنظره طوال `dur`)، `eyes` (`left` `right` `up` `down` `center`)، `talk` `laugh` `nod` `shake`
+- تعابير الوجه: `"act": "expr", "v": "happy"` أو مباشرة `smile` `happy` `sad` `angry` `surprised` `afraid` `disgust` `worried` `focused` `neutral` (والعربية: يبتسم، يحزن، يغضب، يندهش، يخاف…). وفي العنصر نفسه: `"expr": "worried"` تعبيره في بداية المشهد.
 - اليدان والجسد: `browse` (يتصفح الهاتف) `read` (يقرأ كتابًا) `phone` `dress` `wave` `gesture` `point` `clap` `cross` `shock` `armsup` `dance` `raise`
 - الوضعيات: `sit` `stand` `lie` (والحيوانات أيضًا) `bend` `lean`
 
@@ -153,3 +154,8 @@
 ملف السيناريو نفسه يمكن أن يحمل `"assets": [...]` فيُثبَّت الديكور ثم يُبنى المشهد فيه بخطوة واحدة: [`examples/bookstore-scene.kadr`](examples/bookstore-scene.kadr) (مكتبة لبيع الكتب، شخصيتان، خمس لقطات).
 
 مثال كامل: [`examples/riad-pack.kadr`](examples/riad-pack.kadr) (رياض مغربي بنافورة وأروقة وأشجار برتقال، صينية شاي، عربة خضر، ماعز، حارس الرياض).
+
+
+## أماكن جاهزة داخل التطبيق
+
+يحمل كادر أماكن مغربية مبنية بهذه الصيغة نفسها، تظهر مع باقي الأماكن ويُشار إليها في السيناريو باسمها: `riad` (رياض مغربي)، `bookstore` (مكتبة لبيع الكتب)، `hammam` (حمّام تقليدي)، `kasbah` (قصبة في الواحة). ومن الأشياء: `petit-taxi`، `grand-taxi`، `carrossa`، `tea-table`.

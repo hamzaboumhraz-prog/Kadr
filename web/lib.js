@@ -11,8 +11,10 @@ function libDB() {
     r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); LDBP = null; }; res(db); }; r.onerror = () => { LDBP = null; rej(r.error); }; }));
 }
 function libTx(mode, fn) { return libDB().then(db => new Promise((res, rej) => { const tx = db.transaction(LST, mode), st = tx.objectStore(LST), q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); })); }
+function libBuiltins() { if (typeof BUILTIN_PACK === 'undefined') return; BUILTIN_PACK.assets.forEach(a0 => { const a = Object.assign({ fmt: 'kadr', added: 0 }, a0, { builtin: 1 }); if (!LIB.items[a.id] || LIB.items[a.id].builtin || LIB.items[a.id].added < 1) LIB.items[a.id] = a; }); libRegister(); }
 async function libLoad() {
-  try { const all = await libTx('readonly', st => st.getAll()); (all || []).forEach(a => LIB.items[a.id] = a); } catch (e) { console.warn('library', e); }
+  libBuiltins();
+  try { const all = await libTx('readonly', st => st.getAll()); (all || []).forEach(a => { if (!(LIB.items[a.id] && LIB.items[a.id].builtin)) LIB.items[a.id] = a; }); } catch (e) { console.warn('library', e); }
   LIB.ready = true; libRegister(); if (ST) { refreshWorld(); renderPanel(); }
 }
 function libPut(a) { LIB.items[a.id] = a; delete LIB.models[a.id]; libRegister(); libTx('readwrite', st => st.put(a)).catch(() => toast('تعذّر حفظ العنصر في ذاكرة الجهاز')); return Promise.resolve(); }
@@ -224,7 +226,7 @@ async function onLibClick(e) {
 }
 function usePlace(k) { if (!ST || !ENVS[k]) return; ST.env = k; ST.light = ENVS[k].light; const n = settleAll(); if (n) toast(`نقلتُ ${n} من العناصر كانت داخل ديكور المكان`); fitOrbit(); commit(); switchTab('scene'); }
 function libGallery() {
-  const by = (x, y) => (y.added || 0) - (x.added || 0), all = Object.values(LIB.items).filter(a => a.kind !== 'set').sort(by), sets = Object.values(LIB.items).filter(a => a.kind === 'set').sort(by);
+  const by = (x, y) => (y.added || 0) - (x.added || 0), mine = Object.values(LIB.items).filter(a => !a.builtin), all = mine.filter(a => a.kind !== 'set').sort(by), sets = mine.filter(a => a.kind === 'set').sort(by);
   const kindAr = { prop: 'شيء', animal: 'حيوان', person: 'شخص' }, sw = a => a.fmt === 'glb' ? 'linear-gradient(135deg,#f2a23a,#7a3b2a)' : a.color || (a.floor && a.floor.color) || '#9a8a74';
   const del = a => `<button class="mini" data-lib="del" data-v="${a.id}" aria-label="حذف ${esc(a.name)} من المكتبة">${IC.trash}</button>`;
   return `<p class="note">استورد ديكورًا كاملًا أو عنصرًا أو حيوانًا أو شخصًا من ملف كادر (أصنعه لك من وصف)، أو نموذجًا ثلاثي الأبعاد بصيغة <bdi dir="ltr">.glb</bdi>.</p>
@@ -236,7 +238,7 @@ function libGallery() {
 /* assets used by a project, to carry them inside its file */
 function libUsed(P) {
   const ids = new Set(); (P.scenes || []).forEach(S => { if (isLib(S.env)) ids.add(S.env.slice(4)); (S.items || []).forEach(s => { if (isLib(s.type)) ids.add(s.type.slice(4)); }); });
-  return [...ids].map(id => LIB.items[id]).filter(Boolean).map(a => { const c = Object.assign({}, a); if (a.fmt === 'glb') { c.glb = bufToB64(a.data); delete c.data; } return c; });
+  return [...ids].map(id => LIB.items[id]).filter(a => a && !a.builtin).map(a => { const c = Object.assign({}, a); if (a.fmt === 'glb') { c.glb = bufToB64(a.data); delete c.data; } return c; });
 }
 function bindLib() {
   $('#libIn').addEventListener('change', onLibFile);
