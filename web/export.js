@@ -73,7 +73,7 @@ function drawOverlay(cx, pf, t, W, H) {
 function drawExportFrame(r2, cam, cx, t, W, H) {
   const pf = programFrame(t); applyAll(t); placeBackdrop(pf.R); weatherTick(t, pf.R);
   cx.globalAlpha = 1; cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);
-  const shoot = R => { composeCam(cam, R); cam.aspect = W / H; cam.updateProjectionMatrix(); r2.render(scene, cam); };
+  const shoot = R => { composeCam(cam, R); cam.aspect = W / H; cam.updateProjectionMatrix(); if (window.renderShot) renderShot(r2, cam, W, H, null); else r2.render(scene, cam); };
   if (pf.R) { shoot(pf.R); cx.drawImage(r2.domElement, 0, 0, W, H); }
   if (pf.R2 && pf.mixA > .002) { shoot(pf.R2); cx.globalAlpha = pf.mixA; cx.drawImage(r2.domElement, 0, 0, W, H); cx.globalAlpha = 1; }
   if (pf.fadeA > 0) { cx.globalAlpha = pf.fadeA; cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }

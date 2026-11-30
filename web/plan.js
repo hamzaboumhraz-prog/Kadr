@@ -124,6 +124,13 @@ function drawPlan(W, H) {
   const m = step, len = m * k; g.strokeStyle = '#f5e9db'; g.lineWidth = 2; g.beginPath(); g.moveTo(W - 14, H - 16); g.lineTo(W - 14 - len, H - 16); g.moveTo(W - 14, H - 21); g.lineTo(W - 14, H - 11); g.moveTo(W - 14 - len, H - 21); g.lineTo(W - 14 - len, H - 11); g.stroke();
   txt(g, `${m} م`, W - 14 - len / 2, H - 30, { size: 11, bg: false });
   const s = itemById(RT.sel); if (s) { const p = posOf(s); txt(g, `x ${fmt(p.x, 1)} · z ${fmt(p.z, 1)} · ${Math.round(((p.rot / D2R) % 360 + 540) % 360 - 180)}°`, W / 2, H - 16, { size: 12, c: '#f2a23a' }); }
+  // compass: where north is in this set, and where the sun shines from
+  { const o = ST.lt || {}, L = lightOf(), cx0 = W - 56, cy0 = 56, R = 20, nA = (180 - (o.north || 0)) * D2R;
+    g.save(); g.fillStyle = 'rgba(15,7,6,.72)'; g.beginPath(); g.arc(cx0, cy0, R + 6, 0, TAU); g.fill(); g.strokeStyle = 'rgba(245,233,219,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(cx0, cy0, R, 0, TAU); g.stroke();
+    const nx = Math.sin(nA), ny = Math.cos(nA); g.strokeStyle = '#f5e9db'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx0 - nx * R * .55, cy0 - ny * R * .55); g.lineTo(cx0 + nx * R * .8, cy0 + ny * R * .8); g.stroke(); arrowHead(g, cx0 + nx * R * .8, cy0 + ny * R * .8, nA, 7);
+    txt(g, 'N', cx0 + nx * (R + 13), cy0 + ny * (R + 13), { size: 11, bg: false, c: '#f5e9db' });
+    if (L.el > 0) { const sA = L.az * D2R, sx = cx0 + Math.sin(sA) * R, sy = cy0 + Math.cos(sA) * R; g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(sx, sy, 5.5, 0, TAU); g.fill(); g.strokeStyle = 'rgba(242,193,78,.6)'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(cx0, cy0); g.stroke(); }
+    g.restore(); }
 }
 function hexA(hex, a) { const c = new THREE.Color(hex).convertLinearToSRGB(); return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; }
 

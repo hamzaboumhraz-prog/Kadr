@@ -51,7 +51,7 @@ function outFmt(f, v) {
     case 'rot': case 'side': case 'eAdj': case 'roll': case 'yaw': case 'pitch': case 'az': case 'angle': case 'tilt': return v + '°';
     case 'tod': { const hh = Math.floor(v), mm = Math.round((v - hh) * 60); return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
     case 'si': case 'amb': case 'exp': case 'power': return '×' + fmt(v, 2); case 'py': return fmt(v, 2) + ' م'; case 'dOff': case 'amt': return '×' + fmt(v, 2);
-    case 'shake': return Math.round(v * 100) + '%'; case 'dist': case 'size': return v + ' م'; default: return v;
+    case 'shake': return Math.round(v * 100) + '%'; case 'dist': case 'size': return v + ' م'; case 'k': return v + 'K'; case 'north': return v + '°'; case 'grain': case 'vig': return Math.round(v * 100) + '%'; default: return v;
   }
 }
 const rng = (label, f, min, max, step, val, scope) => `<label class="rng"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-f="${f}" data-s="${scope}"><output>${outFmt(f, val)}</output></label>`;
@@ -148,6 +148,7 @@ function pScene() {
   return `<section><h3>المكان</h3><div class="grid2">${Object.entries(ENVS).map(([k, e]) => `<button class="tile${ST.env === k ? ' on' : ''}" data-act="env" data-v="${k}"><span class="sw" style="background:${ENV_SW[k] || '#555'}"></span><span>${esc(e.ar)}</span></button>`).join('')}</div>
   <div class="btns" style="margin-top:10px"><button class="btn" data-lib="pick">${IC.file} استيراد ديكور أو عناصر</button></div></section>
   ${lightSection()}
+  ${window.lookSection ? lookSection() : ''}
   <h3 style="margin-top:14px">الطقس</h3><div class="chips">${Object.entries(WEATHER).map(([k, v]) => chip(v, (ST.weather || 'clear') === k, `data-act="weather" data-v="${k}"`)).join('')}</div></section>
   <section><h3>نسبة العرض <small>Aspect ratio</small></h3><div class="chips">${ASPECTS.map(a => chip(`<bdi dir="ltr">${a.k}</bdi> <small>${a.ar}</small>`, ST.aspect === a.k, `data-act="aspect" data-v="${a.k}"`)).join('')}</div></section>
   <section><h3>خلفية من صورة</h3><p class="note">صوّر مكانًا حقيقيًا بهاتفك وضعه خلف المشهد كخلفية مسطّحة، مثل الخلفيات المرسومة في الاستوديوهات. المكان لا يتحول إلى مجسّم، لكنك ترى شخصياتك وكادراتك أمامه. تعمل أفضل مع «استوديو فارغ» أو الأماكن المفتوحة.</p>
@@ -160,6 +161,7 @@ function lightSection() {
   const L = lightOf(), o = ST.lt || {}, h = s => itemById(RT.sel) && itemById(RT.sel).kind !== 'prop';
   return `<section><h3>الإضاءة والوقت</h3><div class="chips">${Object.entries(LIGHTS).map(([k, l]) => chip(l.ar, ST.light === k && o.tod == null, `data-act="light" data-v="${k}"`)).join('')}</div>
   ${rng('الساعة', 'tod', 5, 23.5, .25, o.tod != null ? o.tod : L.tod, 'lt')}
+  ${window.sunSection ? sunSection() : ''}
   <details class="more"${o.az != null || o.si != null || o.amb != null || o.exp != null ? ' open' : ''}><summary>تحكم دقيق في الضوء</summary>
   ${rng('اتجاه الشمس', 'az', -180, 180, 5, Math.round(o.az != null ? o.az : L.az), 'lt')}${rng('قوة الشمس', 'si', 0, 2, .05, o.si != null ? o.si : 1, 'lt')}${rng('الضوء المحيط', 'amb', 0, 2, .05, o.amb != null ? o.amb : 1, 'lt')}${rng('التعريض', 'exp', .4, 2.5, .05, o.exp || 1, 'lt')}
   <div class="btns"><button class="btn" data-act="ltReset">${IC.undo} إعادة الضبط</button></div></details>
@@ -182,11 +184,11 @@ function pItems() {
 }
 function edLight(s) {
   const opts = ST.items.filter(x => x.id !== s.id && !(PROPS[x.type] && PROPS[x.type].light)).map(x => `<option value="${x.id}"${x.id === s.aim ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
-  return `<section>${edHead(s)}${rng('القوة', 'power', 0, 3, .05, s.power != null ? s.power : 1, 'item')}
+  return `<section>${edHead(s)}${window.fixtureSection ? fixtureSection(s) : ''}${rng('القوة (المُعتِّم)', 'power', 0, 3, .05, s.power != null ? s.power : 1, 'item')}
   ${s.type !== 'bulb' ? rng('اتساع الحزمة', 'angle', 8, 85, 1, s.angle || (s.type === 'spot' ? 30 : 60), 'item') : ''}
-  <div class="row"><span>لون الضوء</span><div class="swatches">${LIGHT_COLORS.map(([c, t]) => `<button class="swatch${(s.lc || '#fff1dc') === c ? ' on' : ''}" style="background:${c}" data-act="set" data-s="item" data-f="lc" data-v="${c}" aria-label="${t}" title="${t}"></button>`).join('')}</div></div>
+  <details class="more"><summary>لون مخصص</summary><div class="swatches">${LIGHT_COLORS.map(([c, t]) => `<button class="swatch${s.k == null && !s.gel && (s.lc || '#fff1dc') === c ? ' on' : ''}" style="background:${c}" data-act="lcSet" data-v="${c}" aria-label="${t}" title="${t}"></button>`).join('')}</div></details>
   ${s.type !== 'bulb' ? `<div class="row"><span>موجّه نحو</span><select data-f="aim" data-s="item"><option value="">اتجاه ثابت</option>${opts}</select></div>${s.aim ? '' : rng('الميل', 'tilt', -80, 40, 1, s.tilt != null ? s.tilt : -15, 'item')}` : ''}
-  ${rng('الاتجاه', 'rot', -180, 180, 1, s.rot || 0, 'item')}</section>`;
+  ${rng('الاتجاه', 'rot', -180, 180, 1, s.rot || 0, 'item')}${s.aim && window.meterCard ? `<h4 class="sub">على ${esc((itemById(s.aim) || {}).name || '')}</h4>${meterCard(s.aim)}` : ''}</section>`;
 }
 function listChips(arr) { return arr.length ? `<div class="chips">${arr.map(h => chip(esc(h.name), h.id === RT.sel, `data-act="sel" data-v="${h.id}"`)).join('')}</div>` : '<p class="note">لا يوجد شيء بعد.</p>'; }
 function pCast() {
@@ -201,6 +203,7 @@ function edHuman(s) {
   return `<section>${edHead(s)}
   ${rng('الطول', 'h', 50, 215, 1, s.h, 'item')}${rng('البنية', 'build', .75, 1.45, .01, s.build || 1, 'item')}${rng('الاتجاه', 'rot', -180, 180, 1, s.rot || 0, 'item')}
   <div class="row"><span>الوضعية</span><div class="chips">${Object.entries(POSE_AR).map(([k, v]) => chip(v, (s.pose || 'stand') === k, `data-act="set" data-f="pose" data-v="${k}" data-s="item"`)).join('')}</div></div>
+  ${window.meterCard ? `<details class="more"><summary>الضوء على وجهه (مقياس الضوء)</summary>${meterCard(s.id)}</details>` : ''}
   <div class="row"><span>ملامح الوجه</span><div class="chips">${Object.entries(EXPRS).map(([k, e]) => chip(e.ar, (s.expr || 'neutral') === k, `data-act="set" data-f="expr" data-v="${k}" data-s="item"`)).join('')}</div></div>
   <div class="row"><span>العمر</span><div class="chips">${[['child', 'طفل'], ['adult', 'بالغ'], ['elder', 'مسنّ']].map(([k, v]) => chip(v, s.age === k, `data-act="set" data-f="age" data-v="${k}" data-s="item"`)).join('')}</div></div>
   <div class="row"><span>البشرة</span>${sws('skin', SKINS, s.skin, 'item')}</div>
@@ -501,11 +504,12 @@ function handleBd(input) {
 function loadBd() { if (!ST.bd) return; let u = null; try { u = localStorage.getItem(bdKey()); } catch (e) { } if (!u) return; const img = new Image(); img.onload = () => { RT.bdImg = u; setBackdrop(img); if (TAB === 'scene') renderPanel(); }; img.src = u; }
 
 /* ---------- event wiring ---------- */
-function scopeObj(s) { return s === 'item' ? itemById(RT.sel) : s === 'cam' ? camById(RT.cam) : s === 'bd' ? ST.bd : s === 'st' ? ST : s === 'lt' ? (ST.lt = ST.lt || {}) : null; }
+function scopeObj(s) { return s === 'item' ? itemById(RT.sel) : s === 'cam' ? camById(RT.cam) : s === 'bd' ? ST.bd : s === 'st' ? ST : s === 'lt' ? (ST.lt = ST.lt || {}) : s === 'vis' ? (ST.vis = ST.vis || {}) : null; }
 function onPanelClick(e) {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (e.target.closest('select,input,textarea') && b.dataset.act === 'selShot') return;
   const A = b.dataset.act, v = b.dataset.v, sel = itemById(RT.sel), cam = camById(RT.cam);
+  if (window.lightAct && lightAct(A, v)) return;
   switch (A) {
     case 'env': ST.env = v; ST.light = ENVS[v].light; { const n = settleAll(); if (n) toast(`نقلتُ ${n} من العناصر كانت داخل ديكور المكان الجديد`); } fitOrbit(); commit(); break;
     case 'light': ST.light = v; ST.lt = {}; commit(); break;

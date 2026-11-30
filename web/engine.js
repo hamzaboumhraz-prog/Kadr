@@ -101,9 +101,10 @@ function lerpTod(h) {
 function lightOf(S) {
   S = S || ST; const P = LIGHTS[S.light] || LIGHTS.day, o = S.lt || {};
   let L;
-  if (o.tod != null) { const k = lerpTod(o.tod); L = Object.assign({}, k, { az: 60 - (o.tod - 12) * 12 }); if (S.light === 'warm') L.lamp = Math.max(L.lamp, .9); }
+  if (o.city && window.realSun) L = realSun(S, o);
+  else if (o.tod != null) { const k = lerpTod(o.tod); L = Object.assign({}, k, { az: 60 - (o.tod - 12) * 12 }); if (S.light === 'warm') L.lamp = Math.max(L.lamp, .9); }
   else { const sp = P.sp; L = Object.assign({}, P, { az: Math.atan2(sp[0], sp[2]) / D2R, el: Math.atan2(sp[1], Math.hypot(sp[0], sp[2])) / D2R }); ['sky', 'hz', 'hs', 'hg', 'sc'].forEach(k => L[k] = new THREE.Color(P[k])); }
-  if (o.az != null) L.az = o.az;
+  if (o.az != null && !o.city) L.az = o.az;
   L.si *= o.si != null ? o.si : 1; L.hi *= o.amb != null ? o.amb : 1; L.exp = o.exp || 1; L.tod = o.tod != null ? o.tod : P.tod;
   return L;
 }
@@ -167,7 +168,7 @@ function actionCenter() {
 }
 
 /* ---------- items ---------- */
-function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock', 'expr', 'y'].forEach(k => delete o[k]); return JSON.stringify(o); }
+function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock', 'expr', 'y', 'fix', 'k', 'gel', 'diff'].forEach(k => delete o[k]); return JSON.stringify(o); }
 /* big things (a wall, a truck, a whole building brought in as an object) arrive locked so touches move the camera, not them */
 function autoLock(s, o) {
   if (s.lock !== undefined || s.kind === 'human' || !o || !o.root || o.pending) return;
@@ -357,11 +358,12 @@ function applyItem(o, s, t) {
 }
 /* film lights: power, colour, beam, tilt, and optional aim at a person */
 function poseFilm(o, s, t) {
-  const F = o.film, L = F.light, pw = s.power == null ? 1 : s.power;
-  L.color.set(s.lc || '#fff1dc'); F.em.color.set(s.lc || '#fff1dc'); F.em.emissive.set(s.lc || '#fff1dc'); F.em.emissiveIntensity = pw > 0 ? 1 : .05;
+  const F = o.film, L = F.light, pw = s.power == null ? 1 : s.power, hex = window.lightHex ? lightHex(s) : s.lc || '#fff1dc', FX = window.fixOf ? fixOf(s) : { eng: 1, beam: F.kind === 'spot' ? 30 : 60 }, D = (typeof DIFFS !== 'undefined' && DIFFS[s.diff || 'none']) || { stop: 0, pen: .25, widen: 1 }, G2 = (typeof GELS !== 'undefined' && GELS[s.gel || 'none']) || { stop: 0 };
+  const att = Math.pow(2, -(D.stop + (G2.stop || 0)) * .5);
+  L.color.set(hex); F.em.color.set(hex); F.em.emissive.set(hex); F.em.emissiveIntensity = pw > 0 ? 1 : .05;
   L.visible = pw > 0;
-  if (F.kind === 'bulb') { L.intensity = pw * 1.6; return; }
-  L.intensity = pw * (F.kind === 'spot' ? 2.6 : 1.5); L.angle = clamp((s.angle || (F.kind === 'spot' ? 30 : 60)) * D2R, .08, 1.45);
+  if (F.kind === 'bulb') { L.intensity = pw * 1.6 * FX.eng * att; return; }
+  const ang = (s.angle || FX.beam) * D.widen; L.intensity = pw * (F.kind === 'spot' ? 2.6 : 1.5) * FX.eng * att * (F.kind === 'spot' ? clamp(Math.sqrt(FX.beam / ang), .5, 1.8) : 1); L.angle = clamp(ang * D2R, .08, 1.45); L.penumbra = F.kind === 'spot' ? D.pen : Math.max(.7, D.pen);
   let yaw = 0, pit = (s.tilt == null ? -15 : s.tilt) * D2R;
   if (s.aim) { const L2 = lmOf(s.aim, t); if (L2) { const T = (L2.chest || L2.eye).clone(); o.root.updateMatrixWorld(); const hp = new THREE.Vector3(); F.head.getWorldPosition(hp); const v = T.sub(hp), rot = (o.st ? o.st.rot : (s.rot || 0) * D2R); yaw = wrapA(Math.atan2(v.x, v.z) - rot); pit = Math.atan2(v.y, Math.hypot(v.x, v.z)); } }
   F.head.rotation.set(-pit, yaw, 0, 'YXZ');
@@ -706,11 +708,11 @@ function draw() {
   const mixEl = document.getElementById('mix');
   if (RT.view === 'cam') {
     if (R2 && mixA > .002) {
-      composeCam(shotCam, R2); vp(fx, fy, fw, fh, H); renderer.render(scene, shotCam);
+      composeCam(shotCam, R2); vp(fx, fy, fw, fh, H); renderShot(renderer, shotCam, fw, fh, () => vp(fx, fy, fw, fh, H));
       const pr = renderer.getPixelRatio(), X = Math.round(fx * pr), Y = Math.round(fy * pr), FW = Math.round(fw * pr), FH = Math.round(fh * pr); mixCtx.clearRect(0, 0, mixEl.width, mixEl.height); mixCtx.drawImage(renderer.domElement, X, Y, FW, FH, X, Y, FW, FH);
       mixEl.style.opacity = mixA; vp(0, 0, W, H, H); renderer.clear();
     } else mixEl.style.opacity = 0;
-    if (R) { composeCam(shotCam, R); vp(fx, fy, fw, fh, H); renderer.render(scene, shotCam); fadeQuad(fadeA); }
+    if (R) { composeCam(shotCam, R); vp(fx, fy, fw, fh, H); renderShot(renderer, shotCam, fw, fh, () => vp(fx, fy, fw, fh, H)); fadeQuad(fadeA); }
     if (!document.body.classList.contains('cine')) {
       const pr = pipRect(W, H, 1.6); RT.pipR = pr; dirCam.aspect = pr.w / pr.h; dirCam.updateProjectionMatrix();
       vp(pr.x, pr.y, pr.w, pr.h, H); renderer.setClearColor(0x140908, 1); renderer.clear(); renderer.render(scene, dirCam);
@@ -719,7 +721,7 @@ function draw() {
     mixEl.style.opacity = 0;
     if (RT.dmode === '2d' && planCam) { planFit(); vp(0, 0, W, H, H); renderPlan3D(W, H); }
     else { dirCam.aspect = W / H; dirCam.updateProjectionMatrix(); vp(0, 0, W, H, H); renderer.render(scene, dirCam); }
-    if (R) { const pr = pipRect(W, H, asp); RT.pipR = pr; composeCam(shotCam, R); vp(pr.x, pr.y, pr.w, pr.h, H); renderer.clear(); renderer.render(scene, shotCam); fadeQuad(fadeA); } else RT.pipR = null;
+    if (R) { const pr = pipRect(W, H, asp); RT.pipR = pr; composeCam(shotCam, R); vp(pr.x, pr.y, pr.w, pr.h, H); renderer.clear(); renderShot(renderer, shotCam, pr.w, pr.h, () => vp(pr.x, pr.y, pr.w, pr.h, H)); fadeQuad(fadeA); } else RT.pipR = null;
   }
   renderer.setScissorTest(false);
   if (PLAN.cv) { const on = planOn(); PLAN.cv.style.display = on ? 'block' : 'none'; if (on) { drawPlan(W, H); if (RT.pipR) { const r = RT.pipR; PLAN.g.clearRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4); } } }
