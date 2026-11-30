@@ -1,0 +1,39 @@
+{
+  "name": "kadr",
+  "productName": "Kadr",
+  "version": "1.0.0",
+  "description": "كادر — مختبر اللغة السينمائية",
+  "author": "OSLOB Studio",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.oslob.kadr",
+    "productName": "Kadr",
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "directories": { "output": "dist" },
+    "fileAssociations": [
+      { "ext": "kadr", "name": "Kadr file", "description": "Kadr project, scenario or asset file", "role": "Editor" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "app/icons/icon-512.png",
+      "artifactName": "kadr-setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kadr"
+    }
+  }
+}

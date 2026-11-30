@@ -12,7 +12,9 @@ const IC = {
   cine: sv('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>'),
   board: sv('<rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/>'),
   plus: sv('<path d="M12 5v14M5 12h14"/>'), copy: sv('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>'),
-  trash: sv('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'), up: sv('<path d="M6 15l6-6 6 6"/>'), home: sv('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'), file: sv('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h5"/>'), more: sv('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', 1), scenes: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5M14 4v5"/>'), down: sv('<path d="M6 9l6 6 6-6"/>'),
+  trash: sv('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'),
+  lock: sv('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  unlock: sv('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'), up: sv('<path d="M6 15l6-6 6 6"/>'), home: sv('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'), file: sv('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h5"/>'), more: sv('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', 1), scenes: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5M14 4v5"/>'), down: sv('<path d="M6 9l6 6 6-6"/>'),
   pin: sv('<path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/>'),
   img: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>'),
   tScene: sv('<path d="M3 20l6-9 4 6 3-4 5 7z"/><circle cx="17" cy="6" r="2"/>'),
@@ -416,7 +418,7 @@ function freeSpot() {
 function addItem(type) {
   const [x, z] = freeSpot(), s = newItemSpec(type, x, z, 0); s.id = nid('i');
   const same = ST.items.filter(i => i.type === type).length; if (same) s.name += ' ' + (same + 1);
-  ST.items.push(s); RT.sel = s.id;
+  ST.items.push(s); RT.sel = s.id; (RT.fresh = RT.fresh || new Set()).add(s.id);
   if (s.kind !== 'prop' && !ST.cams.length) { const c = newCam({ target: s.id, size: 'MS' }, 0); ST.cams.push(c); ST.shots.push({ id: nid('s'), cam: c.id, dur: 3, trans: 'cut' }); RT.cam = c.id; }
   commit(); renderCtx(true); toast(`أُضيف «${s.name}»: اسحبه في عين المخرج لتغيير مكانه`);
 }

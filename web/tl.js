@@ -243,7 +243,8 @@ function renderCtx(show) {
   if (!s && !c) { el.hidden = true; clearTimeout(ctxT); return; }
   const b = (k, ic, t, cls) => `<button data-cx="${k}" class="${cls || ''}" title="${t}" aria-label="${t}">${ic}<span>${t}</span></button>`;
   el.innerHTML = s
-    ? `<b class="cn">${esc(s.name)}</b>${b('smaller', IC.minus, 'أصغر')}${b('bigger', IC.plus, 'أكبر')}${b('rot', IC.rotR, 'تدوير')}${b('act', IC.walk, 'حركة')}${b('dup', IC.copy, 'نسخ')}${b('del', IC.trash, 'حذف', 'danger')}`
+    ? (s.lock ? `<b class="cn">🔒 ${esc(s.name)}</b>${b('lock', IC.unlock, 'فتح القفل', 'on')}${b('act', IC.walk, 'حركة')}${b('dup', IC.copy, 'نسخ')}`
+      : `<b class="cn">${esc(s.name)}</b>${b('smaller', IC.minus, 'أصغر')}${b('bigger', IC.plus, 'أكبر')}${b('rot', IC.rotR, 'تدوير')}${b('lock', IC.lock, 'قفل')}${b('act', IC.walk, 'حركة')}${b('dup', IC.copy, 'نسخ')}${b('del', IC.trash, 'حذف', 'danger')}`)
     : `<b class="cn">الكاميرا ${esc(c.name)}</b>${b('cView', IC.cam, 'عرض')}${b('cShot', IC.plus, 'لقطة')}${b('cDup', IC.copy, 'نسخ')}${b('cDel', IC.trash, 'حذف', 'danger')}`;
   if (show) { el.classList.remove('gone'); armCtx(); } else if (el.hidden) el.classList.add('gone');
   el.hidden = false; posCtx();
@@ -272,6 +273,7 @@ function bindCtx() {
     const b = e.target.closest('[data-cx]'); if (!b) return; e.stopPropagation(); armCtx();
     const s = itemById(RT.sel), c = camById(RT.ctxCam), k = b.dataset.cx;
     if (s) switch (k) {
+      case 'lock': s.lock = !s.lock; commit(); renderCtx(); toast(s.lock ? `«${s.name}» مقفل: لن يتحرك ولن يتغير حجمه` : `فُتح القفل: يمكنك تحريك «${s.name}»`); break;
       case 'rot': s.rot = Math.round(((s.rot || 0) - 45 + 540) % 360 - 180); commit(); break;
       case 'smaller': if (s.kind === 'human') s.h = clamp(s.h - 5, 50, 215); else s.scale = +clamp((s.scale || 1) / 1.12, .2, 6).toFixed(2); commit(); break;
       case 'bigger': if (s.kind === 'human') s.h = clamp(s.h + 5, 50, 215); else s.scale = +clamp((s.scale || 1) * 1.12, .2, 6).toFixed(2); commit(); break;

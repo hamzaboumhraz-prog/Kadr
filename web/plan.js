@@ -108,7 +108,8 @@ function drawPlan(W, H) {
     g.restore();
     if (s.kind !== 'prop' || isLight(s) || sel) { g.fillStyle = sel ? '#f2a23a' : 'rgba(255,255,255,.9)'; const ex = sx + dirx * (R + 7), ey = sy + diry * (R + 7); arrowHead(g, ex, ey, p.rot, s.kind === 'prop' && !isLight(s) ? 8 : 10); }
     labels.push([s, sx, sy + R + 13, sel]);
-    if (sel) { const h = handlePos(s), [hx, hy] = w2s(h.x, h.z); g.strokeStyle = 'rgba(242,162,58,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke(); g.fillStyle = '#f2a23a'; g.beginPath(); g.arc(hx, hy, 13, 0, TAU); g.fill(); g.strokeStyle = '#1c0e0c'; g.lineWidth = 2.5; g.beginPath(); g.arc(hx, hy, 6, -2.4, 1.4); g.stroke(); arrowHead(g, hx + Math.cos(1.4) * 6, hy + Math.sin(1.4) * 6, -0.2, 5); }
+    if (s.lock) { g.save(); g.font = '13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔒', sx + R * .75 + 4, sy - R * .75 - 4); g.restore(); }
+    if (sel && !s.lock) { const h = handlePos(s), [hx, hy] = w2s(h.x, h.z); g.strokeStyle = 'rgba(242,162,58,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke(); g.fillStyle = '#f2a23a'; g.beginPath(); g.arc(hx, hy, 13, 0, TAU); g.fill(); g.strokeStyle = '#1c0e0c'; g.lineWidth = 2.5; g.beginPath(); g.arc(hx, hy, 6, -2.4, 1.4); g.stroke(); arrowHead(g, hx + Math.cos(1.4) * 6, hy + Math.sin(1.4) * 6, -0.2, 5); }
   });
   const used = []; g.font = '600 12px "IBM Plex Sans Arabic", sans-serif';
   labels.sort((a, b) => b[3] - a[3]).forEach(([s, x, y, sel]) => { const w = g.measureText(s.name).width + 12, r = [x - w / 2, y - 9, w, 18]; if (!sel && used.some(u => r[0] < u[0] + u[2] && u[0] < r[0] + r[2] && r[1] < u[1] + u[3] && u[1] < r[1] + r[3])) return; used.push(r); txt(g, s.name, x, y, { size: sel ? 13 : 12, c: sel ? '#f2a23a' : '#f5e9db' }); });
@@ -130,7 +131,7 @@ function hexA(hex, a) { const c = new THREE.Color(hex).convertLinearToSRGB(); re
 function planHit(x, y) {
   const near = (wx, wz, r) => { const [sx, sy] = w2s(wx, wz); return Math.hypot(x - sx, y - sy) <= r; };
   const s = itemById(RT.sel);
-  if (s) { const h = handlePos(s); if (near(h.x, h.z, 22)) return { type: 'rot', s }; }
+  if (s && !s.lock) { const h = handlePos(s); if (near(h.x, h.z, 22)) return { type: 'rot', s }; }
   const order = s ? [s].concat(ST.items.filter(o => o !== s)) : ST.items;
   if (s) { const p = posOf(s), [px, py] = w2s(p.x, p.z), onItem = Math.hypot(x - px, y - py) <= 24;
     for (let ai = 0; ai < (s.actions || []).length; ai++) { const a = s.actions[ai]; if ((a.type === 'walk' || a.type === 'run') && a.tx != null && near(a.tx, a.tz, 22)) { const [kx, ky] = w2s(a.tx, a.tz); if (!onItem || Math.hypot(kx - px, ky - py) > 26) return { type: 'knob', s, ai }; } } }
@@ -147,6 +148,7 @@ function planDown(e) {
   if (RT.pick) { if (window.onPickGround) onPickGround(V3(w.x, 0, w.z)); PLAN.drag = null; return; }
   if (h && h.type === 'rot') PLAN.drag = { type: 'rot', s: h.s, x: p.x, y: p.y };
   else if (h && h.type === 'knob') { RT.selAct = { id: h.s.id, ai: h.ai }; PLAN.drag = { type: 'knob', s: h.s, ai: h.ai, x: p.x, y: p.y }; }
+  else if (h && h.type === 'item' && h.s.lock) PLAN.drag = { type: 'pan', x: p.x, y: p.y, cx: PLAN.cx, cz: PLAN.cz, tapSel: h.s.id };
   else if (h && h.type === 'item') { if (RT.sel !== h.s.id && window.onSelectItem) onSelectItem(h.s.id); PLAN.drag = { type: 'item', s: h.s, ox: h.s.x - w.x, oz: h.s.z - w.z, x: p.x, y: p.y }; }
   else if (h && h.type === 'cam') { if (window.onSelectCam) onSelectCam(h.c.id); PLAN.drag = { type: 'cam', c: h.c, x: p.x, y: p.y, base: h.P }; }
   else {
@@ -195,7 +197,7 @@ function planUp(e) {
   else if (D.type === 'pan' && !D.moved) {
     const now = performance.now(), p = planLoc(e);
     if (now - PLAN.lastTap < 330) { const w = s2w(p.x, p.y); PLAN.cx = w.x; PLAN.cz = w.z; PLAN.k = clamp(PLAN.k * 1.6, 4, 260); PLAN.lastTap = 0; }
-    else { PLAN.lastTap = now; if (window.onSelectItem) onSelectItem(null); }
+    else { PLAN.lastTap = now; if (window.onSelectItem) onSelectItem(D.tapSel || null); }
   }
   PLAN.drag = null; RT.dirty = true;
 }

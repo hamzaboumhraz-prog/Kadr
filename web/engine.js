@@ -167,7 +167,14 @@ function actionCenter() {
 }
 
 /* ---------- items ---------- */
-function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim'].forEach(k => delete o[k]); return JSON.stringify(o); }
+function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock'].forEach(k => delete o[k]); return JSON.stringify(o); }
+/* big things (a wall, a truck, a whole building brought in as an object) arrive locked so touches move the camera, not them */
+function autoLock(s, o) {
+  if (s.lock !== undefined || s.kind === 'human' || !o || !o.root || o.pending) return;
+  const b = new THREE.Box3().setFromObject(o.root); if (b.isEmpty()) return;
+  const sz = b.getSize(new THREE.Vector3()); s.lock = Math.max(sz.x, sz.z) > 4.5 || sz.y > 4;
+  if (s.lock && window.toast) toast(`«${s.name}» كبير فأُضيف مقفلًا 🔒 — اضغطه ثم «فتح القفل» لتحريكه`);
+}
 /* fades to and from black are painted only over the shot, never over the director's view */
 let FADE = null;
 function fadeQuad(a) {
@@ -193,6 +200,7 @@ function syncItems() {
     if (!o || o.hash !== h) {
       if (o) { scene.remove(o.root); disposeObj(o.root); }
       o = buildItem(s); o.hash = h; o.root.userData.itemId = s.id; scene.add(o.root); OBJ[s.id] = o;
+      if (RT.fresh && RT.fresh.has(s.id) && !o.pending) { RT.fresh.delete(s.id); autoLock(s, o); if (s.lock) { renderCtx && renderCtx(); } }
       if (o.lamps && o.lamps.length) lampsChanged = true;
     }
   }
@@ -587,7 +595,7 @@ function makeKnob() {
 }
 function updateHandles() {
   const s = RT.sel && itemById(RT.sel), o = s && OBJ[s.id], show = !!o && !RT.playing && !document.body.classList.contains('cine');
-  HND.rot.visible = show;
+  HND.rot.visible = show && !s.lock;
   let kn = 0;
   if (show) {
     const sz = s.kind === 'human' ? 1 : clamp((o.lastR || .5) / .55, 1, 3.2), k = clamp(dirCam.position.distanceTo(o.root.position) / 10, .75, 2.6);
@@ -758,6 +766,7 @@ function initPointer() {
       if (RT.pick) { const g = groundAt(p.x, p.y); if (g && window.onPickGround) onPickGround(g); drag = null; return; }
       const h = pickAt(p.x, p.y);
       if (h && h.handle) { const hd = h.handle; if (hd.type === 'rot') drag = { type: 'rotH', id: RT.sel, moved: false }; else { drag = { type: 'tgtH', id: hd.id, ai: hd.ai, moved: false }; RT.selAct = { id: hd.id, ai: hd.ai }; RT.dirty = true; } return; }
+      if (h && h.item && itemById(h.item) && itemById(h.item).lock) { drag = { type: (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit', x: p.x, y: p.y, moved: false, tapSel: h.item }; return; }
       if (h && h.item) { const s = itemById(h.item), g = groundAt(p.x, p.y); if (window.onSelectItem) onSelectItem(h.item); drag = g ? { type: 'item', id: h.item, ox: s.x - g.x, oz: s.z - g.z, moved: false } : null; return; }
       if (h && h.cam) { const c = camById(h.cam); if (window.onSelectCam) onSelectCam(h.cam); const g = groundAt(p.x, p.y); drag = c && c.mode === 'free' && g ? { type: 'camMove', cam: c, ox: (c.px || 0) - g.x, oz: (c.pz || 0) - g.z, moved: false } : null; return; }
       drag = { type: (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit', x: p.x, y: p.y, moved: false };
@@ -804,7 +813,7 @@ function initPointer() {
     if (drag.type === 'orbit' && !drag.moved) {
       const now = performance.now();
       if (now - (RT.lastTap || 0) < 330) { const g = groundAt(drag.x, drag.y); if (g) { ORB.tx = g.x; ORB.tz = g.z; ORB.ty = .9; ORB.r = Math.max(2.5, ORB.r * .6); RT.dirty = true; } RT.lastTap = 0; }
-      else { RT.lastTap = now; if (window.onSelectItem) onSelectItem(null); }
+      else { RT.lastTap = now; if (window.onSelectItem) onSelectItem(drag.tapSel || null); }
     }
     drag = null;
   };

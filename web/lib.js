@@ -5,14 +5,18 @@
    Everything is stored on the device (IndexedDB) and travels inside project files. */
 const LIB = { items: {}, models: {}, ready: false };
 const LDB = 'kadr-lib', LST = 'assets';
-function libDB() { return new Promise((res, rej) => { const r = indexedDB.open(LDB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LST, { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+let LDBP = null; /* one shared connection, released if another tab upgrades or deletes the library */
+function libDB() {
+  return LDBP || (LDBP = new Promise((res, rej) => { const r = indexedDB.open(LDB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LST, { keyPath: 'id' });
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); LDBP = null; }; res(db); }; r.onerror = () => { LDBP = null; rej(r.error); }; }));
+}
 function libTx(mode, fn) { return libDB().then(db => new Promise((res, rej) => { const tx = db.transaction(LST, mode), st = tx.objectStore(LST), q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); })); }
 async function libLoad() {
   try { const all = await libTx('readonly', st => st.getAll()); (all || []).forEach(a => LIB.items[a.id] = a); } catch (e) { console.warn('library', e); }
   LIB.ready = true; libRegister(); if (ST) { refreshWorld(); renderPanel(); }
 }
-async function libPut(a) { LIB.items[a.id] = a; delete LIB.models[a.id]; libRegister(); try { await libTx('readwrite', st => st.put(a)); } catch (e) { toast('تعذّر حفظ العنصر في ذاكرة الجهاز'); } }
-async function libDel(id) { delete LIB.items[id]; delete LIB.models[id]; libRegister(); try { await libTx('readwrite', st => st.delete(id)); } catch (e) { } }
+function libPut(a) { LIB.items[a.id] = a; delete LIB.models[a.id]; libRegister(); libTx('readwrite', st => st.put(a)).catch(() => toast('تعذّر حفظ العنصر في ذاكرة الجهاز')); return Promise.resolve(); }
+function libDel(id) { delete LIB.items[id]; delete LIB.models[id]; libRegister(); libTx('readwrite', st => st.delete(id)).catch(() => { }); return Promise.resolve(); }
 const libId = s => String(s || 'asset').toLowerCase().replace(/[^a-z0-9؀-ۿ_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'asset';
 const isLib = t => typeof t === 'string' && t.startsWith('lib:');
 /* make library entries visible to the rest of the app as places, objects, animals and people */
@@ -20,7 +24,9 @@ function libRegister() {
   [PROPS, ANIMALS, CAST, ENVS].forEach(T => Object.keys(T).forEach(k => { if (isLib(k)) delete T[k]; }));
   Object.values(LIB.items).forEach(a => {
     const k = 'lib:' + a.id, col = a.color || (a.floor && a.floor.color) || '#9a8a74';
-    if (a.fmt === 'glb') { if (a.kind === 'animal' || a.kind === 'person') ANIMALS[k] = { ar: a.name, color: col, lib: a.id, model: 1 }; else PROPS[k] = { ar: a.name, color: col, lib: a.id, model: 1 }; return; }
+    if (a.fmt === 'glb') {
+      if (a.kind === 'set') { ENVS[k] = { ar: a.name, light: a.light || (a.indoor ? 'warm' : 'day'), r: a.r || clamp((a.span || 20) * .35, 5, 40), lib: a.id, model: 1 }; ENV_SW[k] = 'linear-gradient(135deg,#f2a23a 0,#7a3b2a 70%)'; }
+      else if (a.kind === 'animal' || a.kind === 'person') ANIMALS[k] = { ar: a.name, color: col, lib: a.id, model: 1 }; else PROPS[k] = { ar: a.name, color: col, lib: a.id, model: 1 }; return; }
     if (a.kind === 'set') { ENVS[k] = { ar: a.name, light: a.light || 'day', r: a.r || 14, lib: a.id }; ENV_SW[k] = `linear-gradient(${a.sky || '#c9dced'} 40%, ${col} 40%)`; }
     else if (a.kind === 'animal') ANIMALS[k] = { ar: a.name, color: col, lib: a.id };
     else if (a.kind === 'person') CAST[k] = Object.assign({ ar: a.name, age: 'adult', h: 172, build: 1, skin: '#c99a74', hair: 'short', hairC: '#2b1d14', top: '#ece5d6', bot: '#44502f', btype: 'pants', sleeves: 0, acc: {} }, a.person || {}, { ar: a.name });
@@ -90,6 +96,7 @@ function libPropGroup(type, lamps) {
 function libSet(key, lamps) {
   const a = LIB.items[key.slice(4)], g = G(), info = { fog: null, ground: '#777' };
   if (!a) { g.add(plane(300, 300, mat('#8d8a86'), 0, 0, 0, -Math.PI / 2, 0)); return { g, info }; }
+  if (a.fmt === 'glb') return glbSet(a, g, info);
   const f = a.floor || {}, fs = f.size || [60, 60];
   g.add(plane(fs[0], fs[1], f.tex ? tmat(libTex(Object.assign({ repeat: [fs[0] / 2, fs[1] / 2] }, f))) : mat(f.color || '#8d8a86', { roughness: .9 }), 0, 0, 0, -Math.PI / 2, 0));
   if (f.outer !== false) g.add(plane(400, 400, mat(f.outerColor || shade(f.color || '#8d8a86', .9)), 0, -.02, 0, -Math.PI / 2, 0));
@@ -104,11 +111,24 @@ function cutWalls(cam) {
     if (out) { if (m.material !== GHOST) { m.userData.mat0 = m.material; m.material = GHOST; } } else if (m.userData.mat0) { m.material = m.userData.mat0; m.userData.mat0 = null; } }
 }
 /* ---------- 3D models (.glb) ---------- */
+/* a whole place from a model: fixed like the built-in places; ceilings and roofs lift away seen from above */
+function glbSet(a, g, info) {
+  g.add(plane(600, 600, mat(a.ground || '#7d7a74', { roughness: .95 }), 0, -.015, 0, -Math.PI / 2, 0));
+  const M = libModel(a.id); if (!M) return { g, info };
+  const inst = M.scene.clone(true), span0 = Math.max(M.w0, M.d0, .001), k = (a.span || span0) / span0, wrap = G();
+  wrap.rotation.y = (a.ry || 0) * D2R; inst.scale.setScalar(k); inst.position.set(-M.cx * k, M.ground * k + (a.y || 0), -M.cz * k);
+  wrap.add(inst); g.add(wrap);
+  const dead = []; inst.traverse(o => { o.userData.shared = 1; if (o.isLight) dead.push(o); if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  dead.forEach(o => o.parent && o.parent.remove(o));
+  g.updateMatrixWorld(true); const b = new THREE.Box3();
+  inst.traverse(o => { if (!o.isMesh) return; b.setFromObject(o); if (b.min.y > 2.1 && b.max.y - b.min.y < 3) { o.userData.roofY = b.min.y - .05; CUTS.push(o); } });
+  return { g, info };
+}
 function libModel(id) {
   const M = LIB.models[id]; if (M) return M.ready ? M : null;
   const a = LIB.items[id]; if (!a || !a.data || !THREE.GLTFLoader) return null;
   LIB.models[id] = { ready: false };
-  parseGlb(a.data).then(R => { LIB.models[id] = Object.assign({ ready: true }, R); Object.values(OBJ).forEach(o => { if (o.pending === id) o.hash = 'stale'; }); if (ST) { syncItems(); RT.dirty = true; } })
+  parseGlb(a.data).then(R => { LIB.models[id] = Object.assign({ ready: true }, R); Object.values(OBJ).forEach(o => { if (o.pending === id) o.hash = 'stale'; }); if (ST) { if (ST.env === 'lib:' + id) { envKey = null; syncEnv(); fitOrbit(); } syncItems(); RT.dirty = true; } })
     .catch(e => { LIB.models[id] = { ready: false, err: true }; console.warn(e); toast('تعذّرت قراءة النموذج «' + a.name + '»'); });
   return null;
 }
@@ -166,15 +186,18 @@ function bufToB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i =
 let GLBNEW = null;
 async function glbDialog(buf, fname) {
   let R; try { R = await parseGlb(buf); } catch (e) { toast('تعذّرت قراءة النموذج'); return; }
-  const base = String(fname || 'نموذج').replace(/\.[^.]+$/, ''), h0 = R.h0, sane = h0 > .15 && h0 < 6;
-  GLBNEW = { buf, name: base, kind: 'prop', h: +(sane ? h0 : 1).toFixed(2), ry: 0, clips: R.clips.map(c => c.name) };
+  const base = String(fname || 'نموذج').replace(/\.[^.]+$/, ''), h0 = R.h0, sane = h0 > .15 && h0 < 6, span0 = Math.max(R.w0, R.d0), big = span0 > 5 && span0 >= h0 * .8;
+  GLBNEW = { buf, name: base, kind: big ? 'set' : 'prop', h: +(sane ? h0 : 1).toFixed(2), span: +(span0 > 2 && span0 < 3000 ? span0 : 20).toFixed(1), indoor: false, ry: 0, clips: R.clips.map(c => c.name) };
   renderGlbDialog();
 }
 function renderGlbDialog() {
   const G2 = GLBNEW; if (!G2) return;
   openModal('نموذج ثلاثي الأبعاد جديد', `<label class="pname"><span>الاسم</span><input type="text" id="glbName" value="${esc(G2.name)}" maxlength="60"></label>
-  <div class="row"><span>نوعه</span><div class="chips">${[['prop', 'شيء أو ديكور'], ['animal', 'حيوان'], ['person', 'شخص']].map(([k, t]) => chip(t, G2.kind === k, `data-lib="kind" data-v="${k}"`)).join('')}</div></div>
-  <label class="pname"><span>الارتفاع بالمتر</span><input type="number" id="glbH" min=".05" max="50" step=".05" value="${G2.h}"></label>
+  <div class="row"><span>نوعه</span><div class="chips">${[['set', 'مكان كامل'], ['prop', 'شيء'], ['animal', 'حيوان'], ['person', 'شخص']].map(([k, t]) => chip(t, G2.kind === k, `data-lib="kind" data-v="${k}"`)).join('')}</div></div>
+  ${G2.kind === 'set' ? `<label class="pname"><span>أكبر بُعد فيه بالمتر</span><input type="number" id="glbS" min="1" max="3000" step=".5" value="${G2.span}"></label>
+  <div class="row"><span>المكان</span><div class="chips">${chip('مفتوح', !G2.indoor, 'data-lib="indoor" data-v="0"')}${chip('مغلق (داخلي)', G2.indoor, 'data-lib="indoor" data-v="1"')}</div></div>
+  <p class="note">يصبح مكانًا ثابتًا مثل أماكن التطبيق: يظهر في «المشهد» ضمن الأماكن، لا يتحرك ولا يتغير حجمه، والتكبير يقرّب الكاميرا فقط. السقوف تختفي حين تنظر من فوق.</p>`
+  : `<label class="pname"><span>الارتفاع بالمتر</span><input type="number" id="glbH" min=".05" max="50" step=".05" value="${G2.h}"></label>`}
   <div class="row"><span>اتجاه الوجه</span><div class="chips">${[0, 90, 180, -90].map(v => chip(v + '°', G2.ry === v, `data-lib="ry" data-v="${v}"`)).join('')}</div></div>
   <p class="note">${G2.clips.length ? `فيه حركات: <bdi dir="ltr">${esc(G2.clips.slice(0, 6).join(', '))}</bdi>. كادر يستعمل «walk» عند المشي و«run» عند الركض و«idle» عند الوقوف.` : 'لا يحتوي على حركات: سيتحرك في المشهد دون تحريك أطرافه.'}</p>
   <div class="btns" style="margin-top:12px"><button class="btn pri" data-lib="save">أضف إلى مكتبتي</button></div>`);
@@ -183,20 +206,32 @@ async function onLibClick(e) {
   const b = e.target.closest('[data-lib]'); if (!b) return;
   const A = b.dataset.lib, v = b.dataset.v;
   if (A === 'pick') return libPick();
+  if (A === 'toset') { const a = LIB.items[v]; if (!a || a.fmt !== 'glb') return; let R; try { R = await parseGlb(a.data); } catch (e) { return toast('تعذّرت قراءة النموذج'); }
+    const k = (a.h || R.h0) / R.h0, span = +(Math.max(R.w0, R.d0) * k).toFixed(1); const b2 = Object.assign({}, a, { kind: 'set', span: span > 1 ? span : 20, indoor: false });
+    ST.items = ST.items.filter(x => x.type !== 'lib:' + a.id); await libPut(b2); usePlace('lib:' + a.id); toast(`«${a.name}» صار مكانًا ثابتًا لهذا المشهد`); return; }
   if (A === 'del') { if (b.dataset.ok) { await libDel(v); toast('حُذف من مكتبتك'); renderPanel(); } else { b.dataset.ok = 1; b.textContent = 'تأكيد'; b.classList.add('danger'); } return; }
   if (!GLBNEW) return;
-  const nm = $('#glbName'), hh = $('#glbH'); if (nm) GLBNEW.name = nm.value.trim() || GLBNEW.name; if (hh) GLBNEW.h = clamp(+hh.value || 1, .05, 50);
+  const nm = $('#glbName'), hh = $('#glbH'), ss = $('#glbS'); if (nm) GLBNEW.name = nm.value.trim() || GLBNEW.name; if (hh) GLBNEW.h = clamp(+hh.value || 1, .05, 50); if (ss) GLBNEW.span = clamp(+ss.value || 20, 1, 3000);
   if (A === 'kind') { GLBNEW.kind = v; if (v === 'person' && (GLBNEW.h < 1.2 || GLBNEW.h > 2.2)) GLBNEW.h = 1.75; renderGlbDialog(); }
   else if (A === 'ry') { GLBNEW.ry = +v; renderGlbDialog(); }
-  else if (A === 'save') { const a = { id: libId(GLBNEW.name) + '-' + Date.now().toString(36).slice(-4), name: GLBNEW.name, kind: GLBNEW.kind, fmt: 'glb', h: GLBNEW.h, ry: GLBNEW.ry, data: GLBNEW.buf, added: Date.now() }; GLBNEW = null; await libPut(a); closeModal(); ITEMCAT = 'mine'; switchTab('items'); toast(`«${a.name}» في مكتبتك: اضغط عليه لإضافته إلى المشهد`); }
+  else if (A === 'indoor') { GLBNEW.indoor = v === '1'; renderGlbDialog(); }
+  else if (A === 'save') {
+    const N = GLBNEW, a = { id: libId(N.name) + '-' + Date.now().toString(36).slice(-4), name: N.name, kind: N.kind, fmt: 'glb', h: N.h, ry: N.ry, data: N.buf, added: Date.now() };
+    if (N.kind === 'set') Object.assign(a, { span: N.span, indoor: N.indoor }); GLBNEW = null; await libPut(a); closeModal();
+    if (a.kind === 'set') { usePlace('lib:' + a.id); toast(`«${a.name}» صار مكان هذا المشهد، وتجده دائمًا ضمن الأماكن`); }
+    else { ITEMCAT = 'mine'; switchTab('items'); toast(`«${a.name}» في مكتبتك: اضغط عليه لإضافته إلى المشهد`); }
+  }
 }
+function usePlace(k) { if (!ST || !ENVS[k]) return; ST.env = k; ST.light = ENVS[k].light; fitOrbit(); commit(); switchTab('scene'); }
 function libGallery() {
-  const all = Object.values(LIB.items).filter(a => a.kind !== 'set').sort((x, y) => (y.added || 0) - (x.added || 0)), sets = Object.values(LIB.items).filter(a => a.kind === 'set');
-  const kindAr = { prop: 'شيء', animal: 'حيوان', person: 'شخص' };
-  return `<p class="note">استورد ديكورًا أو عنصرًا أو حيوانًا من ملف كادر (أصنعه لك من وصف)، أو نموذجًا ثلاثي الأبعاد بصيغة <bdi dir="ltr">.glb</bdi> من مواقع النماذج المجانية.</p>
+  const by = (x, y) => (y.added || 0) - (x.added || 0), all = Object.values(LIB.items).filter(a => a.kind !== 'set').sort(by), sets = Object.values(LIB.items).filter(a => a.kind === 'set').sort(by);
+  const kindAr = { prop: 'شيء', animal: 'حيوان', person: 'شخص' }, sw = a => a.fmt === 'glb' ? 'linear-gradient(135deg,#f2a23a,#7a3b2a)' : a.color || (a.floor && a.floor.color) || '#9a8a74';
+  const del = a => `<button class="mini" data-lib="del" data-v="${a.id}" aria-label="حذف ${esc(a.name)} من المكتبة">${IC.trash}</button>`;
+  return `<p class="note">استورد ديكورًا كاملًا أو عنصرًا أو حيوانًا أو شخصًا من ملف كادر (أصنعه لك من وصف)، أو نموذجًا ثلاثي الأبعاد بصيغة <bdi dir="ltr">.glb</bdi>.</p>
   <div class="btns"><button class="btn pri" data-lib="pick">${IC.file} استيراد ملف</button></div>
-  ${all.length ? `<div class="grid3" style="margin-top:10px">${all.map(a => `<div class="libtile"><button class="tile" data-act="add" data-v="lib:${a.id}"><span class="sw" style="background:${a.fmt === 'glb' ? 'linear-gradient(135deg,#f2a23a,#7a3b2a)' : a.color || '#9a8a74'}"></span><span>${esc(a.name)}</span><small>${a.fmt === 'glb' ? '3D · ' : ''}${kindAr[a.kind] || ''}</small></button><button class="mini" data-lib="del" data-v="${a.id}" aria-label="حذف ${esc(a.name)} من المكتبة">${IC.trash}</button></div>`).join('')}</div>` : '<p class="note" style="margin-top:10px">مكتبتك فارغة بعد.</p>'}
-  ${sets.length ? `<p class="note" style="margin-top:10px">ديكورات في مكتبتك: ${sets.map(a => esc(a.name)).join('، ')}. تجدها في «المشهد» ضمن الأماكن.</p>` : ''}`;
+  ${sets.length ? `<h4 class="sub">أماكن (ديكورات ثابتة)</h4><div class="grid3">${sets.map(a => `<div class="libtile"><button class="tile${ST && ST.env === 'lib:' + a.id ? ' on' : ''}" data-act="env" data-v="lib:${a.id}"><span class="sw" style="background:${sw(a)}"></span><span>${esc(a.name)}</span><small>${a.fmt === 'glb' ? '3D · ' : ''}مكان</small></button>${del(a)}</div>`).join('')}</div>` : ''}
+  ${all.length ? `<h4 class="sub">عناصر</h4><div class="grid3">${all.map(a => `<div class="libtile"><button class="tile" data-act="add" data-v="lib:${a.id}"><span class="sw" style="background:${sw(a)}"></span><span>${esc(a.name)}</span><small>${a.fmt === 'glb' ? '3D · ' : ''}${kindAr[a.kind] || ''}</small></button>${del(a)}${a.fmt === 'glb' && a.kind === 'prop' ? `<button class="mini toset" data-lib="toset" data-v="${a.id}" title="اجعله مكانًا ثابتًا">مكان</button>` : ''}</div>`).join('')}</div>` : ''}
+  ${!sets.length && !all.length ? '<p class="note" style="margin-top:10px">مكتبتك فارغة بعد.</p>' : ''}`;
 }
 /* assets used by a project, to carry them inside its file */
 function libUsed(P) {

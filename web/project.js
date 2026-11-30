@@ -160,6 +160,11 @@ const SAVE_WHY = {
   too_large: 'الملف أكبر مما يقبله هذا العرض.', rejected_extension: 'هذا العرض لا يقبل هذا النوع من الملفات.', extension_not_enabled: 'هذا العرض لا يقبل هذا النوع من الملفات.'
 };
 async function saveBlob(name, blob) {
+  if (window.KadrDesktop) {
+    try { const p = await KadrDesktop.save(name, await blob.arrayBuffer()); if (p) toast('حُفظ في: ' + p); else toast('لم يُحفظ الملف'); }
+    catch (e) { saveHelp(name, blob, 'تعذّر الحفظ: ' + (e && e.message || e)); }
+    return;
+  }
   if (window.AndroidBridge && AndroidBridge.saveFile) {
     try { await androidSave(name, blob); } catch (e) { saveHelp(name, blob, 'تعذّر الحفظ في الهاتف: ' + (e && e.message || e)); }
     return;
@@ -288,7 +293,13 @@ function onHomeClick(e) {
     case 'resetL': { removeProject('lessons'); if (PRJ && PRJ.lessons) PRJ = null; renderHome(); toast('أُعيدت الدروس إلى حالتها الأولى'); break; }
   }
 }
+function bindDesktop() {
+  if (!window.KadrDesktop) return;
+  KadrDesktop.onOpen(f => { if (PRJ && homeOn()) hideHome(); importText(f.text, f.name); });
+  KadrDesktop.onOpenGlb(f => { if (PRJ) hideHome(); glbDialog(f.data, f.name); });
+}
 function bindProject() {
+  bindDesktop();
   $('#home').addEventListener('click', onHomeClick);
   $('#home').addEventListener('input', e => { if (e.target.id === 'hName') HOME.name = e.target.value; });
   $('#home').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'hRen') { const b = $('[data-h="renOk"]'); if (b) b.click(); } if (e.key === 'Enter' && e.target.id === 'hName') { const b = $('[data-h="create"]'); if (b) b.click(); } });

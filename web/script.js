@@ -112,7 +112,7 @@ function buildFromScript(J) {
       if (it.kind === 'human') {
         ['h', 'build', 'skin', 'hair', 'hairC', 'top', 'bot', 'btype', 'sleeves', 'outer', 'outerC', 'age', 'bagC'].forEach(f => { if (spec[f] != null) it[f] = spec[f]; });
         if (spec.acc) { it.acc = Object.assign({}, it.acc || {}); if (Array.isArray(spec.acc)) spec.acc.forEach(a => { if (ACCS[a]) it.acc[a] = 1; }); else Object.keys(spec.acc).forEach(a => { if (ACCS[a]) it.acc[a] = spec.acc[a] ? 1 : 0; }); }
-      } else { if (spec.color) it.color = spec.color; if (spec.scale) it.scale = clamp(+spec.scale || 1, .2, 6);
+      } else { if (spec.color) it.color = spec.color; if (spec.scale) it.scale = clamp(+spec.scale || 1, .2, 6); if (spec.lock != null) it.lock = !!spec.lock;
         if (PROPS[type] && PROPS[type].light) { if (spec.power != null) it.power = clamp(+spec.power || 0, 0, 3); if (spec.lc) it.lc = String(spec.lc); if (spec.angle != null) it.angle = +spec.angle; if (spec.tilt != null) it.tilt = +spec.tilt; } }
       const pose = spec.pose && (POSES[spec.pose] ? spec.pose : AL.act[nk(spec.pose)]);
       if (pose === 'browse') it.pose = 'text'; else if (pose && (POSES[pose] || (it.kind === 'animal' && (pose === 'sit' || pose === 'lie')))) it.pose = pose === 'lie' && it.kind !== 'human' ? 'lie' : pose;

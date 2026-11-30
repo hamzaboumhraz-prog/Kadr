@@ -5,6 +5,7 @@
 
 - **النسخة على الويب (هاتف وحاسوب):** https://hamzaboumhraz-prog.github.io/Kadr/
 - **تطبيق أندرويد (APK):** https://github.com/hamzaboumhraz-prog/Kadr/releases/latest/download/kadr.apk
+- **تطبيق ويندوز:** https://github.com/hamzaboumhraz-prog/Kadr/releases/latest/download/kadr-setup.exe (غير موقّع رقميًا: عند رسالة الحماية اضغط More info ثم Run anyway)
 
 ## مشاريع ومشاهد وملفات سيناريو
 
@@ -24,9 +25,10 @@
 
 | المجلد | المحتوى |
 |---|---|
-| `web/` | التطبيق نفسه (HTML وJavaScript). هذا ما يُنشر على الويب ويوضع داخل الـAPK. |
+| `web/` | التطبيق نفسه (HTML وJavaScript). هذا ما يُنشر على الويب ويوضع داخل الـAPK وتطبيق ويندوز. |
+| `desktop/` | غلاف تطبيق ويندوز (Electron): يحفظ الملفات مباشرة في الحاسوب ويفتح ملفات ‎.kadr‎ بنقرتين. |
 | `android/` | غلاف أندرويد بسيط يعرض التطبيق ويحفظ الفيديوهات في الهاتف. |
-| `.github/workflows/build.yml` | عند كل تحديث: يبني الـAPK وينشر نسخة الويب تلقائيًا. |
+| `.github/workflows/build.yml` | عند كل تحديث: يبني الـAPK وتطبيق ويندوز وينشر نسخة الويب تلقائيًا. |
 
 ## التحديث
 

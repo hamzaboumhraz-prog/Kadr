@@ -134,7 +134,7 @@ h1,h2,h3{font-family:"Noto Kufi Arabic","IBM Plex Sans Arabic",sans-serif;margin
 .ctx{transition:opacity .25s}.ctx.gone{opacity:0;pointer-events:none}
 .ctx .cn{font-size:12.5px;padding:0 8px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 .ctx button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:42px;min-height:42px;padding:2px 4px;border:0;border-radius:9px;background:transparent;font-size:10.5px;color:var(--ink);flex:none}
-.ctx button:hover{background:var(--pan2)}.ctx button svg{width:18px;height:18px}.ctx button.danger{color:#ffb1a8}
+.ctx button:hover{background:var(--pan2)}.ctx button.on{color:var(--acc)}.ctx button svg{width:18px;height:18px}.ctx button.danger{color:#ffb1a8}
 .exp .bar{height:10px;border-radius:6px;background:#1a0c0a;border:1px solid var(--line);overflow:hidden}.exp .bar i{display:block;height:100%;width:0;background:var(--amb);transition:width .15s}
 @media (max-width:600px){.ctx button span{display:none}.ctx button{min-width:40px}.tb span{display:none}.tb{padding:0 9px}}
 /* side panel */
@@ -286,7 +286,7 @@ canvas.plan{position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-act
 .dmode button{min-width:44px;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:700 14px "IBM Plex Sans Arabic",sans-serif;display:grid;place-items:center}
 .dmode button.on{background:var(--amb);color:#1c0e0c}.dmode button svg{width:20px;height:20px}
 body.cine .dmode,body.stage .dmode,.dmode[hidden]{display:none}
-.libtile{position:relative}.libtile .tile{width:100%}.libtile .tile small{color:var(--mut);font-size:11px}.libtile .tile{padding-top:14px}.libtile .mini{position:absolute;top:3px;left:3px;right:auto;min-width:28px;min-height:28px;padding:2px;opacity:.7}
+.libtile{position:relative}.libtile .tile{width:100%}.libtile .tile small{color:var(--mut);font-size:11px}.libtile .tile{padding-top:14px}.libtile .mini.toset{left:auto;right:3px;font-size:11px;min-width:40px;opacity:.85}.libtile .mini{position:absolute;top:3px;left:3px;right:auto;min-width:28px;min-height:28px;padding:2px;opacity:.7}
 details.more{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 10px;background:#1a0c0a}
 details.more summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600;color:var(--mut)}
 details.more[open] summary{color:var(--ink)}
