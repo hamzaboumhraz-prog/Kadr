@@ -138,6 +138,7 @@ function measure(P, opt) {
   out.pts.push({ x: a, y: wy, r: 2, line: [a, wy, b, wy], label: 'الخصر' });
 
   const spec = {
+    real: 1, mh: { shoulders: +Math.max(-1, Math.min(1, (kS - 1) * 2.5)).toFixed(2), waist: +Math.max(-1, Math.min(1, (kW - 1) * 1.5)).toFixed(2) },
     sex: fem ? 'f' : 'm', age: H < 145 ? 'child' : 'adult', h: Math.round(H), build: +build.toFixed(2),
     skin: toHex(fix(skin)), hair, hairC: toHex(fix(hairC0)), top: toHex(fix(top_)), bot: toHex(fix(bot)), btype, sleeves,
     outer, outerC: toHex(fix(outerC || [47, 59, 82])), shoe: toHex(fix(shoe || [42, 33, 28])), acc

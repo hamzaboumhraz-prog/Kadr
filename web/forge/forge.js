@@ -7,7 +7,7 @@ const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const slug = s => String(s || 'asset').toLowerCase().replace(/[^a-z0-9؀-ۿ_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'asset';
-const F = { tab: 'photo', sex: 'm', h: 175, name: '', P: null, R: null, spec: null, G: null, busy: false };
+const F = { tab: 'photo', real: true, sex: 'm', h: 175, name: '', P: null, R: null, spec: null, G: null, busy: false };
 
 let toastT = 0;
 function toast(html, ms) { const t = $('#toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 3200); }
@@ -110,7 +110,12 @@ function photoPanel() {
 }
 function editor(s) {
   const acc = s.acc || {};
+  const mh = s.mh || {}, sl = (t, k, a, b) => `<div class="row"><span>${t}</span><input type="range" min="${a}" max="${b}" step=".05" value="${mh[k] != null ? mh[k] : (k === 'muscle' ? .5 : 0)}" data-mh="${k}"><output>${Math.round((mh[k] != null ? mh[k] : (k === 'muscle' ? .5 : 0)) * 100)}</output></div>`;
   return `<h3>الشخصية</h3>
+  <div class="row"><span>المظهر</span><div class="chips">${chip('واقعي', !!s.real, 'data-k="real" data-v="1"')}${chip('كرتوني', !s.real, 'data-k="real" data-v="0"')}</div></div>
+  ${s.real ? `<details class="card" open><summary>الجسم والوجه</summary>
+  ${sl('العضلات', 'muscle', 0, 1)}${sl('الكتفان', 'shoulders', -1, 1)}${sl('الصدر', 'bust', -1, 1)}${sl('الخصر', 'waist', -1, 1)}${sl('الورك', 'hips', -1, 1)}${sl('البطن', 'belly', -1, 1)}${sl('الذراعان', 'arms', -1, 1)}${sl('الفخذان', 'thighs', -1, 1)}${sl('طول الساقين', 'legs', -1, 1)}${sl('امتلاء الوجه', 'face', -1, 1)}
+  <div class="row"><span>شكل الرأس</span><div class="chips">${[['', 'عادي'], ['oval', 'بيضوي'], ['round', 'مستدير'], ['square', 'مربع'], ['rectangular', 'مستطيل'], ['triangular', 'مثلث'], ['diamond', 'ماسي']].map(([k, t]) => chip(t, (mh.head || '') === k, `data-mhh="${k}"`)).join('')}</div></div></details>` : ''}
   <div class="row"><span>العمر</span><div class="chips">${chip('بالغ', s.age !== 'child', 'data-k="age" data-v="adult"')}${chip('طفل', s.age === 'child', 'data-k="age" data-v="child"')}</div></div>
   <div class="row"><span>البنية</span><input type="range" min=".75" max="1.45" step=".01" value="${s.build}" data-in="build"><output>${Math.round(s.build * 100)}%</output></div>
   <div class="row"><span>البشرة</span><input type="color" value="${s.skin}" data-in="skin"><div class="chips">${SKINS.map(c => sw(c, 'skin')).join('')}</div></div>
@@ -125,8 +130,9 @@ function editor(s) {
   <div class="btns"><button class="btn" data-do="kadrFile">نزّل ملف <bdi dir="ltr">.kadr</bdi></button><button class="btn" data-do="personGlb">نزّل <bdi dir="ltr">GLB</bdi></button>${F.P ? '<button class="btn" data-do="remeasure">اقرأ الصورة من جديد</button>' : ''}</div>
   <p class="note">داخل كادر تمشي الشخصية وتجلس وتتكلم وتعبّر بوجهها مثل شخصيات التطبيق. ملف <bdi dir="ltr">GLB</bdi> للاستعمال في برامج أخرى مثل Blender.</p>`;
 }
-function humanSpec(s) { return Object.assign({ type: 'forge', kind: 'human' }, s, { acc: Object.assign({}, s.acc) }); }
-function showHuman(keepView) { const o = makeHuman(humanSpec(F.spec)); o.root.userData.dispose = 1; show(o.root, keepView); F.human = o; }
+function humanSpec(s) { return Object.assign({ type: 'forge', kind: 'human' }, s, { acc: Object.assign({}, s.acc), mh: Object.assign({}, s.mh) }); }
+const buildHuman = s => (s.real && typeof makeRealHuman === 'function' && REAL.ready ? makeRealHuman : makeHuman)(humanSpec(s));
+function showHuman(keepView) { const o = buildHuman(F.spec); o.root.userData.dispose = 1; show(o.root, keepView); F.human = o; }
 async function loadPhoto(file) {
   if (!file || !/^image\//.test(file.type)) { toast('اختر صورة (JPG أو PNG)'); return; }
   F.tab = AI.picking ? 'ai' : 'photo'; AI.picking = false; if (!F.name) F.name = file.name.replace(/\.[^.]+$/, '').slice(0, 30);
@@ -157,7 +163,9 @@ const CARD_PROMPT = `Look at the attached full-body photo of one person and retu
   "btype": "pants" | "shorts" | "skirt" | "djellaba", "bot": "#hex",
   "shoe": "#hex",
   "acc": ["beard","mustache","glasses","cap","strawhat","fez","tie","backpack","cane"] (only those present),
-  "measures_cm": { "shoulders": n, "waist": n, "hips": n, "legs": n, "head": n },
+  "muscle": 0 (soft) … 0.5 … 1 (very muscular),
+  "head_shape": "oval" | "round" | "square" | "rectangular" | "triangular" | "diamond",
+  "measures_cm": { "shoulders": shoulder width, "waist": waist circumference, "hips": hip circumference, "legs": inseam, "head": n },
   "notes": "anything the builder cannot express"
 }
 Colours as seen in neutral light, not darkened by shadows.`;
@@ -177,6 +185,14 @@ function applyCard(txt) {
   if (J.sleeves === 0 || J.sleeves === 1) S.sleeves = J.sleeves;
   if (Array.isArray(J.acc)) { S.acc = {}; J.acc.forEach(k => { if (k in ACCS) S.acc[k] = 1; }); }
   F.spec = S; if (!F.R) F.R = { ok: true, warn: [], pts: [] };
+  const mh = Object.assign({}, S.mh), mc = J.measures_cm || {}, fem = S.sex === 'f', c1 = v => Math.max(-1, Math.min(1, v));
+  if (+mc.shoulders) mh.shoulders = +c1((+mc.shoulders - (fem ? 38 : 44)) / 7).toFixed(2);
+  if (+mc.waist) mh.waist = +c1((+mc.waist - (fem ? 74 : 86)) / 18).toFixed(2);
+  if (+mc.hips) mh.hips = +c1((+mc.hips - (fem ? 100 : 98)) / 16).toFixed(2);
+  if (+mc.legs && S.h) mh.legs = +c1((+mc.legs / S.h - .45) / .04).toFixed(2);
+  if (J.muscle != null && !isNaN(+J.muscle)) mh.muscle = c1(+J.muscle);
+  if (['oval', 'round', 'square', 'rectangular', 'triangular', 'diamond'].includes(J.head_shape)) mh.head = J.head_shape;
+  S.mh = mh; if (S.real == null) S.real = 1;
   if (J.measures_cm) F.R.meas = Object.assign({}, F.R.meas, { shoulders: Math.round(J.measures_cm.shoulders) || (F.R.meas || {}).shoulders, waist: Math.round(J.measures_cm.waist) || (F.R.meas || {}).waist });
   if (J.notes) F.R.warn = [String(J.notes).slice(0, 300)];
   return done.join('، ') || 'لا شيء';
@@ -361,7 +377,8 @@ function onClick(e) {
   if (d.ai) { if (d.ai === 'res') AI.res = d.v; else if (d.ai === 'tex') AI.tex = +d.v; else if (d.ai === 'go') generateAI(); else if (d.ai === 'pick') $('#imgIn').click(), AI.picking = true; render(); return; }
   if (d.pick) { $(d.pick === 'img' ? '#imgIn' : '#glbIn').click(); return; }
   if (d.sex) { F.sex = d.sex; if (F.spec) { F.spec.sex = d.sex; showHuman(true); } else showDefault(); render(); return; }
-  if (d.k) { let v = d.v; if (d.k === 'sleeves') v = +v; setSpec(d.k, v); render(); return; }
+  if (d.k) { let v = d.v; if (d.k === 'sleeves' || d.k === 'real') v = +v; if (d.k === 'real') F.real = !!v; setSpec(d.k, v); render(); return; }
+  if (d.mhh != null) { F.spec.mh = Object.assign({}, F.spec.mh, { head: d.mhh || undefined }); showHuman(true); render(); return; }
   if (d.acc) { const a = F.spec.acc = Object.assign({}, F.spec.acc); if (a[d.acc]) delete a[d.acc]; else a[d.acc] = 1; showHuman(true); render(); return; }
   if (d.gk) { F.G[d.gk] = d.gk === 'tex' ? +d.v : d.v; if (d.gk === 'kind' && d.v !== 'prop' && (F.G.h < 20 || F.G.h > 400)) { F.G.h = 175; placeGlb(true); } render(); return; }
   if (d.rot) { F.G.ry = ((F.G.ry + +d.rot + 540) % 360) - 180; placeGlb(true); render(); return; }
@@ -378,7 +395,7 @@ async function act(a) {
       if (a === 'addPerson') { await libSave(Object.assign({ fmt: 'kadr', added: Date.now() }, asset)); added(name); }
       else await saveFile(slug(name) + '.kadr', JSON.stringify({ kadr: 'asset', v: 1, assets: [asset] }, null, 1), 'application/json');
     }
-    else if (a === 'personGlb') { busy('أصدّر الشخصية…'); const o = makeHuman(humanSpec(F.spec)); o.root.name = slug(F.name || 'kadr-person'); const b = await exportGLB(o.root, [], 1024); busy(); await saveFile(slug(F.name || 'person') + '.glb', b, 'model/gltf-binary'); }
+    else if (a === 'personGlb') { busy('أصدّر الشخصية…'); const o = buildHuman(F.spec); o.root.name = slug(F.name || 'kadr-person'); const b = await exportGLB(o.root, [], 1024); busy(); await saveFile(slug(F.name || 'person') + '.glb', b, 'model/gltf-binary'); }
     else if (a === 'simplify') await simplify();
     else if (a === 'reset') await resetGlb();
     else if (a === 'saveGlb') { busy('أصدّر النموذج…'); const b = await glbBytes(); busy(); await saveFile(slug(F.G.name) + '.glb', b, 'model/gltf-binary'); }
@@ -400,19 +417,21 @@ function onInput(e) {
     if (d.in === 'build' && o) o.textContent = Math.round(v * 100) + '%';
     setSpec(d.in, v); return;
   }
+  if (d.mh) { const v = +t.value, o = t.parentElement.querySelector('output'); if (o) o.textContent = Math.round(v * 100); F.spec.mh = Object.assign({}, F.spec.mh, { [d.mh]: v }); clearTimeout(F.mhT); F.mhT = setTimeout(() => showHuman(true), 60); return; }
   if (d.gin) {
     const v = +t.value, o = t.parentElement.querySelector('output'); F.G[d.gin] = v;
     if (o) o.textContent = d.gin === 'h' ? v + ' سم' : d.gin === 'ry' ? v + '°' : v + '%';
     if (d.gin !== 'keep') placeGlb(true);
   }
 }
-function showDefault() { const s = Object.assign({}, F.sex === 'f' ? CAST.youngwoman : CAST.man, { h: F.h, sex: F.sex }); const o = makeHuman(humanSpec(s)); o.root.userData.dispose = 1; show(o.root); }
+function showDefault() { const s = Object.assign({}, F.sex === 'f' ? CAST.youngwoman : CAST.man, { h: F.h, sex: F.sex, real: F.real ? 1 : 0 }); const o = buildHuman(s); o.root.userData.dispose = 1; show(o.root); }
 function onFiles(files) {
   const f = files && files[0]; if (!f) return;
   if (/\.glb$/i.test(f.name)) loadGlb(f); else if (/^image\//.test(f.type)) { if (F.tab === 'ai') AI.picking = true; loadPhoto(f); } else toast('أقبل صورة أو ملف <bdi dir="ltr">.glb</bdi>');
 }
 window.addEventListener('DOMContentLoaded', () => {
   initView(); render(); showDefault();
+  if (typeof realLoad === 'function') realLoad().then(ok => { if (ok && F.tab === 'photo') { if (F.spec) showHuman(); else showDefault(); } });
   $('#panel').addEventListener('click', onClick); $('#panel').addEventListener('input', onInput);
   $('#imgIn').addEventListener('change', e => { onFiles(e.target.files); e.target.value = ''; });
   $('#glbIn').addEventListener('change', e => { onFiles(e.target.files); e.target.value = ''; });

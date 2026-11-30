@@ -111,7 +111,7 @@ function buildFromScript(J) {
       const it = newItemSpec(type, +at[0] || 0, +at[1] || 0, 0);
       it.id = nid('i'); if (spec.name) it.name = String(spec.name);
       if (it.kind === 'human') {
-        ['h', 'build', 'skin', 'hair', 'hairC', 'top', 'bot', 'btype', 'sleeves', 'outer', 'outerC', 'age', 'bagC'].forEach(f => { if (spec[f] != null) it[f] = spec[f]; });
+        ['h', 'build', 'skin', 'hair', 'hairC', 'top', 'bot', 'btype', 'sleeves', 'outer', 'outerC', 'age', 'bagC', 'real', 'sex', 'shoe', 'mh', 'eyeC'].forEach(f => { if (spec[f] != null) it[f] = spec[f]; });
         if (spec.acc) { it.acc = Object.assign({}, it.acc || {}); if (Array.isArray(spec.acc)) spec.acc.forEach(a => { if (ACCS[a]) it.acc[a] = 1; }); else Object.keys(spec.acc).forEach(a => { if (ACCS[a]) it.acc[a] = spec.acc[a] ? 1 : 0; }); }
       } else { if (spec.color) it.color = spec.color; if (spec.scale) it.scale = clamp(+spec.scale || 1, .2, 6); if (spec.lock != null) it.lock = !!spec.lock;
         if (PROPS[type] && PROPS[type].light) { if (spec.power != null) it.power = clamp(+spec.power || 0, 0, 3); if (spec.lc) it.lc = String(spec.lc); if (spec.angle != null) it.angle = +spec.angle; if (spec.tilt != null) it.tilt = +spec.tilt; } }

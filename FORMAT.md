@@ -143,7 +143,7 @@
 
 **الحيوان** (`animal`): `animal: { "base": "dog" | "cat" | "horse" | "sheep" | "camel" | "donkey", ...تعديلات }` حيث `L` طول الجسم، `R` سُمكه، `leg` طول القوائم، `hr` حجم الرأس، `neck` طول الرقبة، `snout` الخطم، `tail` الذيل، `horns` (طول القرنين)، `hornC`، `beard`، `wool`، `hump`، `longEars`. اللون من `color`.
 
-**الشخص** (`person`): `person: { "h": 174, "build": 1, "skin": "#b98a66", "hair": "short|long|curly|bun|ponytail|hijab|bald", "hairC", "top", "bot", "btype": "pants|skirt|shorts|djellaba", "sleeves": 0|1, "outer": "jacket|vest|coat", "outerC" (`vest` صدرية فوق القميص: الصدر بلون `outerC` والذراعان بلون `top`), "sex": "m|f", "shoe", "acc": { "fez": 1, "beard": 1, "mustache": 1, "glasses": 1, "cap": 1, "strawhat": 1, "tie": 1, "cane": 1, "backpack": 1 } }`
+**الشخص** (`person`): `person: { "h": 174, "build": 1, "skin": "#b98a66", "hair": "short|long|curly|bun|ponytail|hijab|bald", "hairC", "top", "bot", "btype": "pants|skirt|shorts|djellaba", "sleeves": 0|1, "outer": "jacket|vest|coat", "outerC" (`vest` صدرية فوق القميص: الصدر بلون `outerC` والذراعان بلون `top`), "sex": "m|f", "shoe", "real": 1 (الجسم الواقعي), "mh": { "muscle": 0…1, "shoulders", "bust", "waist", "hips", "belly", "arms", "thighs", "legs", "face": −1…1, "head": "oval|round|square|rectangular|triangular|diamond" }, "acc": { "fez": 1, "beard": 1, "mustache": 1, "glasses": 1, "cap": 1, "strawhat": 1, "tie": 1, "cane": 1, "backpack": 1 } }`
 
 ## النماذج ثلاثية الأبعاد (`.glb`)
 

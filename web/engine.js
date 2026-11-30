@@ -185,13 +185,15 @@ function fadeQuad(a) {
 }
 function buildItem(s) {
   let o;
-  if (s.kind === 'human') o = makeHuman(s);
+  if (s.kind === 'human') { const real = s.real && typeof makeRealHuman === 'function'; o = real && REAL.ready ? makeRealHuman(s) : makeHuman(s); if (real && !REAL.ready) realLoad().then(ok => { if (ok) realRebuild(); }); }
   else if (isLib(s.type) && LIB.items[s.type.slice(4)] && LIB.items[s.type.slice(4)].fmt === 'glb') o = buildModel(s);
   else if (s.kind === 'animal') { const la = isLib(s.type) && LIB.items[s.type.slice(4)]; o = la ? makeAnimal(s.type, s.color, Object.assign({ base: 'dog' }, la.animal || {})) : makeAnimal(s.type, s.color); }
   else { const lamps = []; const inner = makeProp(s.type, s.color, lamps); const root = G(); root.add(inner); o = { root, kind: 'prop', lamps, wheels: inner.userData.wheels || null, film: inner.userData.film || null }; }
   if (s.kind !== 'human') { const sc = s.scale || 1; o.root.scale.setScalar(sc); o.sc = sc; _box.setFromObject(o.root); o.lastR = Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2; o.fp = { w: _box.max.x - _box.min.x, d: _box.max.z - _box.min.z }; }
   return o;
 }
+/* the realistic body library arrived: rebuild the people that were waiting for it */
+function realRebuild() { if (!ST) return; for (const s of ST.items) { const o = OBJ[s.id]; if (s.real && o && !o.real) { scene.remove(o.root); disposeObj(o.root); delete OBJ[s.id]; } } if (typeof refreshWorld === 'function') refreshWorld(); RT.dirty = true; }
 function syncItems() {
   const ids = new Set(ST.items.map(s => s.id));
   for (const id in OBJ) if (!ids.has(id)) { scene.remove(OBJ[id].root); disposeObj(OBJ[id].root); delete OBJ[id]; }
@@ -335,6 +337,7 @@ function poseHuman(o, st, t) {
   const lidK = X.lid > 0 ? 1 - X.lid * .5 : 1 - X.lid * .16, op = Math.max(open, X.open || 0), cn = (X.corner || 0) + st.laugh * .8, wd = (X.mouthW || 0) + Math.max(0, cn) * .12;
   r.eyes.forEach(e => { e.g.scale.y = (1 - .92 * bl) * lidK; e.p.position.x = st.gazeX * r.r * .055; e.p.position.y = st.gazeY * r.r * .05; });
   if (r.mouthG) r.mouthG.update(clamp(cn, -1.2, 1.4), clamp(op, 0, 1.2), clamp(wd + st.laugh * .15, -.4, .6));
+  if (r.face) r.face(op, bl, X, clamp(cn, -1.2, 1.4));
   const browUp = (P.lShX > 2 ? .07 : 0) + st.laugh * .03 + (X.browY || 0) * 1.4; r.brows.forEach((b, i) => { const k = i ? 1 : -1; b.position.y = r.r * 1.33 + browUp * r.r; b.rotation.z = -k * .12 - k * (X.browIn || 0) * .45; b.position.x = k * r.r * (.33 - Math.min(0, X.browIn || 0) * .025); });
 }
 function poseAnimal(o, st, t) {

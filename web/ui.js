@@ -206,6 +206,7 @@ function pCast() {
 function edHead(s) { return `<div class="edh"><input type="text" value="${esc(s.name)}" data-f="name" data-s="item" aria-label="الاسم"><button class="mini" data-act="dup" aria-label="نسخ">${IC.copy}</button><button class="mini" data-act="del" aria-label="حذف">${IC.trash}</button></div>`; }
 function edHuman(s) {
   return `<section>${edHead(s)}
+  <div class="row"><span>المظهر</span><div class="chips">${chip('كرتوني', !s.real, `data-act="set" data-f="real" data-v="0" data-n="1" data-s="item"`)}${chip('واقعي', !!s.real, `data-act="set" data-f="real" data-v="1" data-n="1" data-s="item"`)}</div></div>
   ${rng('الطول', 'h', 50, 215, 1, s.h, 'item')}${rng('البنية', 'build', .75, 1.45, .01, s.build || 1, 'item')}${rng('الاتجاه', 'rot', -180, 180, 1, s.rot || 0, 'item')}
   <div class="row"><span>الوضعية</span><div class="chips">${Object.entries(POSE_AR).map(([k, v]) => chip(v, (s.pose || 'stand') === k, `data-act="set" data-f="pose" data-v="${k}" data-s="item"`)).join('')}</div></div>
   ${window.meterCard ? `<details class="more"><summary>الضوء على وجهه (مقياس الضوء)</summary>${meterCard(s.id)}</details>` : ''}
