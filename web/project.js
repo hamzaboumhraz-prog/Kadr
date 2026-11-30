@@ -194,9 +194,10 @@ function saveHelp(name, blob, why) {
   <div class="btns" style="margin-top:12px">${isPrj ? `<button class="btn pri" data-pa="copyPrj">${IC.copy} انسخ نص المشروع</button>` : ''}${canShare ? `<button class="btn" data-pa="sharePrj">مشاركة الملف</button>` : ''}<button class="btn" data-pa="retrySave">${IC.dl} أعد المحاولة</button></div>`);
 }
 function fileSafe(n) { return String(n || 'kadr').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'kadr'; }
-function exportProjectFile(P) {
+async function exportProjectFile(P) {
   if (!P) return; if (P === PRJ) flushSave();
   const data = Object.assign({ kadr: 'project', v: 2 }, P); delete data.lessons; const used = window.libUsed ? libUsed(P) : []; if (used.length) data.assets = used;
+  const snd = window.audUsed ? await audUsed(P) : []; if (snd.length) data.audio = snd;
   saveBlob(fileSafe(P.name) + '.kadr', new Blob([JSON.stringify(data)], { type: 'application/json' }));
 }
 function pickFile() { const f = $('#fileIn'); f.value = ''; f.click(); }
@@ -211,10 +212,11 @@ async function importText(txt, fname) {
   let J; try { J = JSON.parse(String(txt).replace(/^\uFEFF/, '').trim()); } catch (e) { openModal('الملف غير صالح', `<p>هذا الملف ليس ملف كادر صالحًا (نص <bdi dir="ltr">JSON</bdi>).</p><p class="note">${esc(e.message || '')}</p>`); return; }
   if (J && J.kadr === 'asset') { if (homeOn() && PRJ) hideHome(); await libInstall(J.assets || [J], true); return; }
   if (J && Array.isArray(J.assets) && J.assets.length) { const n = await libInstall(J.assets, false); if (n) toast(`أُضيف ${n} من الديكورات والعناصر إلى مكتبتك`); }
+  if (J && Array.isArray(J.audio) && J.audio.length && window.audInstall) await audInstall(J.audio);
   let P, rep;
   try {
     if (J && (J.kadr === 'project' || (Array.isArray(J.scenes) && J.scenes[0] && Array.isArray(J.scenes[0].items) && J.scenes[0].cams))) {
-      P = Object.assign({}, J); delete P.kadr; P.v = 2; P.id = uid('p'); P.scenes = (P.scenes || []).map((S, i) => sceneOf(S, S.name || 'المشهد ' + (i + 1))); P.updated = Date.now(); P.name = P.name || (fname || 'مشروع').replace(/\.[^.]+$/, '');
+      P = Object.assign({}, J); delete P.kadr; delete P.assets; delete P.audio; P.v = 2; P.id = uid('p'); P.scenes = (P.scenes || []).map((S, i) => sceneOf(S, S.name || 'المشهد ' + (i + 1))); P.updated = Date.now(); P.name = P.name || (fname || 'مشروع').replace(/\.[^.]+$/, '');
       rep = { scenes: P.scenes.length, shots: prjStats(P).shots, warn: [] };
     } else if (J && Array.isArray(J.items) && Array.isArray(J.cams)) {
       P = makeProject((fname || 'مشروع').replace(/\.[^.]+$/, ''), [sceneOf(J, 'المشهد 1')]); rep = { scenes: 1, shots: J.shots.length, warn: [] };

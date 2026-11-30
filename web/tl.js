@@ -175,6 +175,7 @@ function actPop(f) {
   const s = itemById(f.id), a = s && s.actions[f.ai]; if (!a) return '';
   let extra = '';
   if (a.type === 'walk' || a.type === 'run') extra = `<button class="pb" data-pa="aPick">${IC.pin}<span>عدّل الوجهة</span></button>`;
+  if (a.type === 'expr') extra = `<select data-ps="ev" aria-label="التعبير">${selOpts(Object.entries(EXPRS).map(([k, e]) => [k, e.ar]), a.v || 'happy')}</select>`;
   if (a.type === 'eyes') extra = `<select data-ps="v" aria-label="الاتجاه">${selOpts([[0, 'إلى الأمام'], [-1, 'يمينًا'], [1, 'يسارًا'], [2, 'إلى الأعلى'], [-2, 'إلى الأسفل']], a.v == null ? 1 : a.v)}</select>`;
   if (a.type === 'turn') extra = `<select data-ps="v" aria-label="الاتجاه">${selOpts([[-180, 'استدارة كاملة'], [-90, 'يمينًا 90°'], [-45, 'يمينًا 45°'], [45, 'يسارًا 45°'], [90, 'يسارًا 90°']], a.v == null ? 90 : a.v)}</select>`;
   if (a.type === 'look') extra = `<select data-ps="v" aria-label="الاتجاه">${selOpts([[-70, 'إلى اليمين'], [-30, 'قليلًا يمينًا'], [0, 'إلى الأمام'], [30, 'قليلًا يسارًا'], [70, 'إلى اليسار']], a.v == null ? 60 : a.v)}</select>`;
@@ -212,7 +213,7 @@ function bindPop() {
       case 'aDup': if (a) { const c = Object.assign({}, a, { t: +(a.t + a.dur).toFixed(2) }); s.actions.push(c); RT.selAct = { id: s.id, ai: s.actions.length - 1 }; RT.popFor = { kind: 'act', id: s.id, ai: s.actions.length - 1 }; commit(); } break;
       case 'aDel': if (a) { s.actions.splice(f.ai, 1); RT.selAct = null; closePop(); commit(); } break;
       case 'pickType': {
-        if (f.ai != null && a) { a.type = v; a.dur = ACT_DUR[v] || a.dur; if (v === 'turn') a.v = 90; if (v === 'look') a.v = 60; if (v === 'eyes') a.v = 1; if ((v === 'walk' || v === 'run') && a.tx == null) { const st0 = evalItem(s, a.t); a.tx = +(st0.x + Math.sin(st0.rot) * 2.5).toFixed(2); a.tz = +(st0.z + Math.cos(st0.rot) * 2.5).toFixed(2); } RT.popFor = { kind: 'act', id: s.id, ai: f.ai }; commit(); }
+        if (f.ai != null && a) { a.type = v; a.dur = ACT_DUR[v] || a.dur; if (v === 'turn') a.v = 90; if (v === 'look') a.v = 60; if (v === 'eyes') a.v = 1; if (v === 'expr') a.v = 'happy'; if ((v === 'walk' || v === 'run') && a.tx == null) { const st0 = evalItem(s, a.t); a.tx = +(st0.x + Math.sin(st0.rot) * 2.5).toFixed(2); a.tz = +(st0.z + Math.cos(st0.rot) * 2.5).toFixed(2); } RT.popFor = { kind: 'act', id: s.id, ai: f.ai }; commit(); }
         else if (s) { RT.popFor = null; closePop(); const ai = addAction(s, v, f.t); if (ai != null && v !== 'walk' && v !== 'run') { RT.selAct = { id: s.id, ai }; RT.popFor = { kind: 'act', id: s.id, ai }; reopenPop(); } }
         break;
       }
@@ -227,6 +228,7 @@ function bindPop() {
   p.addEventListener('change', e => {
     const el = e.target, f = RT.popFor; if (!f) return;
     if (el.dataset.ps === 'trans') { const sh = ST.shots.find(x => x.id === f.id); if (sh) { sh.trans = el.value; commit(); } }
+    if (el.dataset.ps === 'ev') { const s = itemById(f.id), a = s && s.actions[f.ai]; if (a) { a.v = el.value; commit(); } }
     if (el.dataset.ps === 'v') { const s = itemById(f.id), a = s && s.actions[f.ai]; if (a) { a.v = +el.value; commit(); } }
   });
   document.addEventListener('pointerdown', e => { if (!p.hidden && !e.target.closest('#pop,#tin .act,#tin .clip,[data-add],[data-tb="addAct"],#ctx,[data-sui="add"]')) closePop(); }, true);

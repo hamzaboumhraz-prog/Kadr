@@ -128,7 +128,7 @@ function libModel(id) {
   const M = LIB.models[id]; if (M) return M.ready ? M : null;
   const a = LIB.items[id]; if (!a || !a.data || !THREE.GLTFLoader) return null;
   LIB.models[id] = { ready: false };
-  parseGlb(a.data).then(R => { LIB.models[id] = Object.assign({ ready: true }, R); Object.values(OBJ).forEach(o => { if (o.pending === id) o.hash = 'stale'; }); if (ST) { if (ST.env === 'lib:' + id) { envKey = null; syncEnv(); fitOrbit(); } syncItems(); RT.dirty = true; } })
+  parseGlb(a.data).then(R => { LIB.models[id] = Object.assign({ ready: true }, R); Object.values(OBJ).forEach(o => { if (o.pending === id) o.hash = 'stale'; }); if (ST) { if (ST.env === 'lib:' + id) { envKey = null; syncEnv(); if (settleAll()) commit(); fitOrbit(); } syncItems(); RT.dirty = true; } })
     .catch(e => { LIB.models[id] = { ready: false, err: true }; console.warn(e); toast('تعذّرت قراءة النموذج «' + a.name + '»'); });
   return null;
 }
@@ -222,7 +222,7 @@ async function onLibClick(e) {
     else { ITEMCAT = 'mine'; switchTab('items'); toast(`«${a.name}» في مكتبتك: اضغط عليه لإضافته إلى المشهد`); }
   }
 }
-function usePlace(k) { if (!ST || !ENVS[k]) return; ST.env = k; ST.light = ENVS[k].light; fitOrbit(); commit(); switchTab('scene'); }
+function usePlace(k) { if (!ST || !ENVS[k]) return; ST.env = k; ST.light = ENVS[k].light; const n = settleAll(); if (n) toast(`نقلتُ ${n} من العناصر كانت داخل ديكور المكان`); fitOrbit(); commit(); switchTab('scene'); }
 function libGallery() {
   const by = (x, y) => (y.added || 0) - (x.added || 0), all = Object.values(LIB.items).filter(a => a.kind !== 'set').sort(by), sets = Object.values(LIB.items).filter(a => a.kind === 'set').sort(by);
   const kindAr = { prop: 'شيء', animal: 'حيوان', person: 'شخص' }, sw = a => a.fmt === 'glb' ? 'linear-gradient(135deg,#f2a23a,#7a3b2a)' : a.color || (a.floor && a.floor.color) || '#9a8a74';

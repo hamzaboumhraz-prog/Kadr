@@ -76,6 +76,7 @@ const AL = {
 const PROP_R = { suv: 1.25, car: 1.1, sofa: .65, tv: .45, stall: 1.2, door: .35, table: .55, bench: .55, bed: 1, desk: .6, counter: .7, fence: .3, hay: .9, tree: .6, palm: .5, box: .35 };
 const CAM_SIZE_LENS = { ELS: 24, LS: 24, FS: 35, MLS: 35, MS: 35, MCU: 50, CU: 50, BCU: 85, ECU: 85, INS: 50 };
 
+const EXPR_AL = (() => { const m = {}; Object.entries({ neutral: ['neutral', 'calm', 'محايد', 'هادئ'], happy: ['happy', 'joy', 'glad', 'سعيد', 'فرح', 'يفرح'], smile: ['smile', 'smiles', 'يبتسم', 'تبتسم', 'ابتسامة'], sad: ['sad', 'cry', 'cries', 'حزين', 'يحزن', 'يبكي'], angry: ['angry', 'mad', 'rage', 'غاضب', 'يغضب'], surprised: ['surprised', 'surprise', 'shocked', 'مندهش', 'يندهش', 'يتفاجأ'], afraid: ['afraid', 'scared', 'fear', 'frightened', 'خائف', 'يخاف'], disgust: ['disgust', 'disgusted', 'مشمئز', 'يشمئز'], worried: ['worried', 'anxious', 'قلق', 'يقلق'], focused: ['focused', 'serious', 'مركز', 'جاد'] }).forEach(([k, l]) => l.forEach(w => m[nk(w)] = k)); return m; })();
 function buildFromScript(J) {
   if (!J || typeof J !== 'object') throw new Error('الملف فارغ');
   const scenesIn = J.scenes || J.scenario || J.sequences;
@@ -115,6 +116,7 @@ function buildFromScript(J) {
       } else { if (spec.color) it.color = spec.color; if (spec.scale) it.scale = clamp(+spec.scale || 1, .2, 6); if (spec.lock != null) it.lock = !!spec.lock;
         if (PROPS[type] && PROPS[type].light) { if (spec.power != null) it.power = clamp(+spec.power || 0, 0, 3); if (spec.lc) it.lc = String(spec.lc); if (spec.angle != null) it.angle = +spec.angle; if (spec.tilt != null) it.tilt = +spec.tilt; } }
       const pose = spec.pose && (POSES[spec.pose] ? spec.pose : AL.act[nk(spec.pose)]);
+      { const ex = spec.expr || spec.mood || spec.feel; if (ex) { const k = EXPRS[ex] ? ex : EXPR_AL[nk(ex)]; if (k) it.expr = k; } }
       if (pose === 'browse') it.pose = 'text'; else if (pose && (POSES[pose] || (it.kind === 'animal' && (pose === 'sit' || pose === 'lie')))) it.pose = pose === 'lie' && it.kind !== 'human' ? 'lie' : pose;
       S.items.push(it); ids[key] = it.id; specs[key] = spec;
     });
@@ -176,6 +178,7 @@ function buildFromScript(J) {
     function addAct(a) {
       const s = itemById(idOf(a.who || a.by || a.item)); if (!s) { W(`${a._tag}: «${a.who}» غير موجود في المشهد`); return; }
       let type = ACTS[a.act] ? a.act : AL.act[nk(a.act || a.type)];
+      const exk = EXPRS[a.act] ? a.act : EXPR_AL[nk(a.act || '')]; if ((!type || type === 'laugh' && exk) && exk) { type = 'expr'; a.v = exk; } if (type === 'expr') a.v = EXPRS[a.v] ? a.v : EXPR_AL[nk(a.v || a.mood || a.face || '')] || 'happy';
       if (!type) { W(`${a._tag}: حركة غير معروفة «${a.act}»`); return; }
       const t = Math.max(0, +a._t.toFixed(2)), cur = evalItem(s, t, true);
       const ok = ACTS[type] ? ACTS[type].who : 'all';

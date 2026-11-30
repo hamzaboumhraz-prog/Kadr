@@ -230,6 +230,20 @@ function makeProp(type, c, lamps) {
     }
     case 'board': g.add(bx(2.4, 1.2, .05, C, 0, 1.5, 0)); g.add(bx(2.5, .06, .1, '#8a6a48', 0, .88, .04)); [-1, 1].forEach(k => g.add(bx(.06, 2.1, .06, '#8a6a48', k * 1.18, 1.05, -.04))); break;
     case 'box': g.add(bx(.55, .45, .55, C, 0, .225, 0)); g.add(bx(.56, .012, .09, '#e3c999', 0, .456, 0)); break;
+    /* small things: they rest on tables, counters and shelves */
+    case 'teapot': { const m = { roughness: .22, metalness: .85 }; g.add(at(msh(new THREE.LatheGeometry([[0, 0], [.06, 0], [.075, .03], [.078, .07], [.06, .1], [.03, .115], [.035, .14], [.012, .16], [0, .17]].map(([x, y]) => new THREE.Vector2(x, y)), 20), C, m), 0, 0, 0));
+      const sp1 = cy(.008, .014, .12, C, .09, .09, 0, 8, m); sp1.rotation.z = -.9; g.add(sp1); const hd = msh(new THREE.TorusGeometry(.045, .007, 6, 16, Math.PI), '#3a2a20'); hd.position.set(-.075, .08, 0); hd.rotation.z = Math.PI / 2; g.add(hd); break; }
+    case 'glass': g.add(cy(.032, .026, .085, C, 0, .0425, 0, 14, { roughness: .1, transparent: true, opacity: .78 })); g.add(cy(.033, .033, .02, '#e9d28a', 0, .07, 0, 14, { roughness: .2, metalness: .6 })); break;
+    case 'cup': g.add(cy(.042, .032, .07, C, 0, .035, 0, 16, { roughness: .3 })); g.add(cy(.07, .07, .008, C, 0, .004, 0, 18, { roughness: .3 })); { const h2 = msh(new THREE.TorusGeometry(.022, .006, 6, 12), C); h2.position.set(.05, .04, 0); g.add(h2); } break;
+    case 'plate': g.add(cy(.12, .08, .02, C, 0, .01, 0, 22, { roughness: .3 })); break;
+    case 'book': { const b1 = bx(.16, .035, .23, C, 0, .0175, 0, { roughness: .7 }); g.add(b1); g.add(bx(.15, .028, .225, '#efe6d0', .006, .0175, 0, { roughness: .9 })); break; }
+    case 'laptop': { g.add(bx(.34, .018, .24, C, 0, .009, 0, { roughness: .4, metalness: .5 })); const lid = G(); lid.position.set(0, .018, -.12); lid.rotation.x = -.32; lid.add(bx(.34, .23, .012, C, 0, .115, 0, { roughness: .4, metalness: .5 })); const scr = bx(.31, .2, .002, '#9ec4e6', 0, .115, .007); scr.material = new THREE.MeshStandardMaterial({ color: '#9ec4e6', roughness: .2, emissive: new THREE.Color('#5d8fbf'), emissiveIntensity: .6 }); lid.add(scr); g.add(lid); break; }
+    case 'phone': g.add(bx(.075, .009, .155, C, 0, .0045, 0, { roughness: .3, metalness: .4 })); break;
+    case 'bottle': g.add(at(msh(new THREE.LatheGeometry([[0, 0], [.04, 0], [.042, .02], [.042, .17], [.018, .22], [.016, .27], [0, .27]].map(([x, y]) => new THREE.Vector2(x, y)), 18), C, { roughness: .1, transparent: true, opacity: .85 }), 0, 0, 0)); break;
+    case 'bag': g.add(bx(.36, .26, .14, C, 0, .13, 0, { roughness: .7 })); { const h2 = msh(new THREE.TorusGeometry(.1, .01, 6, 16, Math.PI), shade(C, .8)); h2.position.set(0, .26, 0); g.add(h2); } break;
+    case 'candle': g.add(cy(.025, .025, .14, C, 0, .07, 0, 12, { roughness: .8 })); { const fl = sp(.012, '#ffcf6a', 0, .16, 0); fl.scale.y = 1.8; fl.material = new THREE.MeshStandardMaterial({ color: '#ffcf6a', emissive: new THREE.Color('#ffb040'), emissiveIntensity: 1.6 }); g.add(fl); } break;
+    case 'vase': g.add(at(msh(new THREE.LatheGeometry([[0, 0], [.07, 0], [.1, .08], [.09, .18], [.05, .26], [.06, .3], [0, .3]].map(([x, y]) => new THREE.Vector2(x, y)), 20), C, { roughness: .35 }), 0, 0, 0)); break;
+    case 'radio': g.add(bx(.3, .18, .1, C, 0, .09, 0, { roughness: .6 })); g.add(bx(.12, .12, .005, '#2a2420', -.06, .09, .051)); g.add(cy(.018, .018, .01, '#c9a24a', .08, .1, .052, 12)); break;
     case 'plant': {
       g.add(cy(.18, .13, .32, '#b8643a', 0, .16, 0)); const fm = mat(C, { flatShading: true });
       [[0, .62, 0, .32], [.14, .5, .08, .2], [-.12, .52, -.06, .2]].forEach(a => { const m = msh(new THREE.IcosahedronGeometry(a[3], 0), fm); at(m, a[0], a[1], a[2]); g.add(m); }); break;
@@ -344,6 +358,30 @@ function headGeo(r, soft) {
 }
 const FEM = { woman: 1, hijabi: 1, youngwoman: 1, doctor: 1, girl: 1, oldwoman: 1 };
 const MSKIN = { roughness: .6 }, MCLOTH = { roughness: .92 }, MHAIR = { roughness: .55 };
+/* lips as one surface: the line where they meet bends up (smile) or down (sorrow), opens for speech, widens and narrows */
+function makeMouth(r, lipC) {
+  const N = 18, nv = (N + 1) * 6, pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = [];
+  const L = new THREE.Color(lipC), Lt = L.clone().multiplyScalar(1.12), D = new THREE.Color('#2a100e');
+  for (let b = 0; b < 3; b++) for (let i = 0; i <= N; i++) for (let e = 0; e < 2; e++) { const v = (b * (N + 1) + i) * 2 + e, c = b === 1 ? D : (e === (b === 0 ? 0 : 1) ? L : Lt); col.set([c.r, c.g, c.b], v * 3); }
+  for (let b = 0; b < 3; b++) for (let i = 0; i < N; i++) { const a = (b * (N + 1) + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, side: THREE.DoubleSide })); mesh.castShadow = false;
+  let last = '';
+  function update(cn, op, wd) {
+    const key = [cn, op, wd].map(v => Math.round(v * 60)).join(); if (key === last) return; last = key;
+    const hw = r * .16 * (1 + wd * .32), y0 = r * .6, z0 = r * .935, P = (x, y, lift) => { const X = x * hw; return [X, y, z0 - X * X * 1.5 / r + lift]; };
+    const tu = r * .05, tl = r * .062, gap = Math.max(r * .011, op * r * .15);
+    for (let i = 0; i <= N; i++) {
+      const x = i / N * 2 - 1, f = 1 - x * x, m = y0 + cn * r * .07 * x * x - Math.max(0, -cn) * r * .012 * f, g2 = gap * Math.pow(f, .7), thinU = tu * (1 - Math.pow(Math.abs(x), 3)) * (1 - Math.max(0, cn) * .25), thinL = tl * (1 - Math.pow(Math.abs(x), 2.4)) * (1 - Math.max(0, cn) * .2);
+      const bow = r * .008 * Math.exp(-((Math.abs(x) - .2) ** 2) / .02);
+      const rows = [[m + g2 / 2 + thinU + bow, m + g2 / 2], [m + g2 / 2, m - g2 / 2], [m - g2 / 2, m - g2 / 2 - thinL]];
+      rows.forEach(([ya, yb], b) => { const base = (b * (N + 1) + i) * 2, lift = b === 1 ? -r * .02 : r * .016 * f; pos.set(P(x, ya, b === 1 ? lift : lift * .4), base * 3); pos.set(P(x, yb, b === 1 ? lift : lift), (base + 1) * 3); });
+    }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+  }
+  update(0, 0, 0);
+  return { mesh, update };
+}
 function makeHuman(s) {
   const ch = s.age === 'child', fem = s.sex ? s.sex === 'f' : !!FEM[s.type];
   const P = ch ? { hr: .108, neck: .035, torso: .34, uLeg: .27, lLeg: .25, foot: .05, uArm: .19, fArm: .17, sh: .135, hipW: .075, lr: .04 }
@@ -392,11 +430,9 @@ function makeHuman(s) {
   });
   const nose = G(); head.add(nose);
   const bridge = capM(r * .055, r * .1, r * .34, sk, MSKIN, 10); bridge.position.set(0, r * 1.08, r * .95); bridge.rotation.x = .42; nose.add(bridge);
-  const tip = sp(r * .088, sk, 0, r * .81, r * 1.06, MSKIN); tip.scale.set(1.1, .85, .9); nose.add(tip);
-  [-1, 1].forEach(k => { const w = sp(r * .052, sk, k * r * .085, r * .79, r * 1.0, MSKIN); nose.add(w); });
-  const mouth = sp(r * .12, '#2e1412', 0, r * .6, r * .9); mouth.scale.set(1.2, .18, .45); mouth.castShadow = false; head.add(mouth);
-  const lipUp = sp(r * .12, lipC, 0, r * .655, r * .935, { roughness: .4 }); lipUp.scale.set(1.3, .24, .42); lipUp.castShadow = false; head.add(lipUp);
-  const lipLo = sp(r * .12, lipC, 0, r * .555, r * .92, { roughness: .4 }); lipLo.scale.set(1.15, .28, .45); lipLo.castShadow = false; head.add(lipLo);
+  const tip = sp(r * .072, sk, 0, r * .81, r * 1.05, MSKIN); tip.scale.set(1, .9, .95); nose.add(tip);
+  [-1, 1].forEach(k => { const w = sp(r * .042, sk, k * r * .07, r * .785, r * .99, MSKIN); w.scale.set(1, .85, .9); nose.add(w); });
+  const mouthG = makeMouth(r, lipC); head.add(mouthG.mesh);
   const hm = mat(s.hairC, MHAIR);
   const cap = (rr, th) => { const m = msh(new THREE.SphereGeometry(r * rr, 30, 18, 0, TAU, 0, th), hm); m.position.y = r; m.scale.set(.92, 1.02, 1.01); return m; };
   const back = () => { const m = msh(new THREE.SphereGeometry(r * 1.05, 24, 14, Math.PI, Math.PI, 0, 2.0), hm); m.position.y = r; m.scale.set(.92, 1.02, 1); return m; };
@@ -450,9 +486,9 @@ function makeHuman(s) {
   if (acc.cane) { const cl = hipH + tl * .79 - P.uArm - P.fArm - P.lr * .6 + .02; R.hand.add(cy(.013, .013, cl, '#5a3a22', 0, -cl / 2, .03, 6)); R.hand.add(at(sp(.025, '#5a3a22'), 0, .02, .03)); }
   const leg = k => {
     const hp = at(G(), k * P.hipW * bw * (fem ? 1.05 : 1), 0, 0); pelvis.add(hp);
-    hp.add(capM(P.lr * 1.42 * bw, P.lr * 1.06 * bw, P.uLeg, legC, legC === sk ? MSKIN : MCLOTH));
+    { const R0 = P.lr * bw, U = P.uLeg; hp.add(lathe([[0, R0 * .9], [R0 * 1.2, R0 * .55], [R0 * 1.62, 0], [R0 * 1.55, -U * .25], [R0 * 1.36, -U * .62], [R0 * 1.1, -U * .92], [R0 * .95, -U - R0 * .4], [0, -U - R0 * .9]], legC, legC === sk ? MSKIN : MCLOTH, 18)); }
     const kn = at(G(), 0, -P.uLeg, 0); hp.add(kn);
-    kn.add(capM(P.lr * 1.06 * bw, P.lr * .8 * bw, P.lLeg, shinC, shinC === sk ? MSKIN : MCLOTH));
+    { const R0 = P.lr * bw, L2 = P.lLeg, cl = shinC === sk ? 1.22 : 1.12; kn.add(lathe([[0, R0 * .7], [R0 * .9, R0 * .4], [R0 * 1.08, 0], [R0 * cl, -L2 * .26], [R0 * 1.05, -L2 * .55], [R0 * .74, -L2 * .86], [R0 * .72, -L2], [0, -L2 - R0 * .3]], shinC, shinC === sk ? MSKIN : MCLOTH, 18)); }
     const shoe = sp(P.lr * 1.15, shoeC, 0, -P.lLeg - P.foot * .45, P.lr * .95, { roughness: .45 }); shoe.scale.set(.9, .62, 1.95); kn.add(shoe);
     kn.add(bx(P.lr * 1.9, P.foot * .3, P.lr * 4.1, shade(shoeC, .6), 0, -P.lLeg - P.foot * .85, P.lr * .95, { roughness: .8 }));
     return { hp, kn };
@@ -472,7 +508,7 @@ function makeHuman(s) {
   mark(spine, 'chest', 0, tl * .62, 0); mark(pelvis, 'hip', 0, 0, 0); mark(RL.kn, 'knee', 0, 0, 0); mark(R.hand, 'hand', 0, 0, 0);
   root.scale.setScalar(sc);
   let seed = 0; for (const ch2 of String(s.id || s.name || 'x')) seed = (seed * 31 + ch2.charCodeAt(0)) % 997;
-  return { root, kind: 'human', sc, seed, elder: s.age === 'elder', rig: { body, pelvis, spine, neck, head, lSh: L.sh, rSh: R.sh, lEl: L.el, rEl: R.el, lHip: LL.hp, rHip: RL.hp, lKnee: LL.kn, rKnee: RL.kn, P, hipH, eyes, brows, mouth, lipLo, r }, mk, hold: { binoc, phone, tphone, book } };
+  return { root, kind: 'human', sc, seed, elder: s.age === 'elder', rig: { body, pelvis, spine, neck, head, lSh: L.sh, rSh: R.sh, lEl: L.el, rEl: R.el, lHip: LL.hp, rHip: RL.hp, lKnee: LL.kn, rKnee: RL.kn, P, hipH, eyes, brows, mouthG, r }, mk, hold: { binoc, phone, tphone, book } };
 }
 
 /* ---------- animals ---------- */

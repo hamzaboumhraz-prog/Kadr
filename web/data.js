@@ -70,7 +70,7 @@ const MOVES = [
   { k: 'roll', ar: 'دوران', en: 'Roll', dirs: ['مع عقارب الساعة', 'عكسها'], d: 'الكاميرا تدور حول محور العدسة.', u: 'اختلال، حلم، سُكر، عالم ينقلب.' }
 ];
 
-const POSE0 = { hipY: 0, hipZ: 0, spine: 0, neckX: 0, neckY: 0, lShX: 0, lShZ: .07, lEl: .12, rShX: 0, rShZ: .07, rEl: .12, lHipX: 0, lKnee: 0, rHipX: 0, rKnee: 0, lie: 0 };
+const POSE0 = { hipY: 0, hipZ: 0, hipX: 0, pelY: 0, pelZ: 0, spine: 0, spY: 0, spZ: 0, neckX: 0, neckY: 0, neckZ: 0, lShX: 0, lShZ: .07, lEl: .12, rShX: 0, rShZ: .07, rEl: .12, lHipX: 0, lHipZ: 0, lKnee: 0, rHipX: 0, rHipZ: 0, rKnee: 0, lie: 0 };
 const POSES = {
   stand: {},
   sit: { hipY: -.92, hipZ: -.28, spine: -.06, lHipX: 1.5, rHipX: 1.5, lKnee: 1.5, rKnee: 1.5, lShX: .5, rShX: .5, lEl: .75, rEl: .75 },
@@ -90,6 +90,19 @@ for (const k in POSES) POSES[k] = Object.assign({}, POSE0, POSES[k]);
 const POSE_AR = { stand: 'واقف', sit: 'جالس', lie: 'مستلقٍ', binoc: 'يمسك منظارًا', phone: 'على الهاتف', text: 'ينظر في هاتفه', point: 'يشير', cross: 'مكتوف اليدين', shock: 'يداه على رأسه', armsup: 'يرفع يديه', read: 'يقرأ كتابًا', lean: 'متّكئ' };
 const POSE_HOLD = { binoc: 'binoc', phone: 'phone', text: 'tphone', read: 'book' };
 
+/* faces: brows (height, inner tilt), upper lids (+ squint, − wide), mouth corners (+ up, − down), width, opening, head drop */
+const EXPRS = {
+  neutral: { ar: 'محايد', p: {} },
+  happy: { ar: 'سعيد', p: { corner: 1, lid: .28, browY: .02, mouthW: .25 } },
+  smile: { ar: 'ابتسامة خفيفة', p: { corner: .55, lid: .12, mouthW: .1 } },
+  sad: { ar: 'حزين', p: { browIn: 1, browY: .015, corner: -.85, lid: .32, neck: .14, mouthW: -.05 } },
+  angry: { ar: 'غاضب', p: { browIn: -1, browY: -.05, lid: .3, corner: -.45, mouthW: -.12 } },
+  surprised: { ar: 'مندهش', p: { browY: .11, lid: -.7, open: .55, mouthW: -.2 } },
+  afraid: { ar: 'خائف', p: { browIn: .85, browY: .08, lid: -.55, open: .25, corner: -.35, mouthW: .12 } },
+  disgust: { ar: 'مشمئز', p: { browIn: -.45, browY: -.02, lid: .38, corner: -.7, mouthW: -.1, neck: -.05 } },
+  worried: { ar: 'قلق', p: { browIn: .6, browY: .03, lid: .1, corner: -.3, mouthW: -.1 } },
+  focused: { ar: 'مركّز', p: { browIn: -.3, browY: -.02, lid: .22 } }
+};
 const ACT_GROUPS = [['move', 'التنقّل'], ['face', 'الرأس والوجه'], ['body', 'اليدان والجسد'], ['pose', 'الوضعيات']];
 const ACTS = {
   walk: { ar: 'يمشي إلى', who: 'all', g: 'move' },
@@ -101,6 +114,7 @@ const ACTS = {
   eyes: { ar: 'يحرّك عينيه', who: 'human', g: 'face' },
   talk: { ar: 'يتكلم', who: 'human', g: 'face' },
   laugh: { ar: 'يضحك', who: 'human', g: 'face' },
+  expr: { ar: 'تعبير الوجه', who: 'human', g: 'face' },
   nod: { ar: 'يومئ بنعم', who: 'human', g: 'face' },
   shake: { ar: 'يهزّ رأسه بلا', who: 'human', g: 'face' },
   wave: { ar: 'يلوّح بيده', who: 'human', g: 'body' },
@@ -122,7 +136,7 @@ const ACTS = {
   lie: { ar: 'يستلقي أو ينام', who: 'living', g: 'pose', pose: 'lie' },
   stand: { ar: 'يقف / يعود', who: 'living', g: 'pose', pose: 'stand' }
 };
-const ACT_DUR = { watch: 2.5, browse: 1, read: 1, lean: 1, dress: 2.4, walk: 2, run: 1.5, jump: .8, turn: .8, look: .6, eyes: .4, talk: 2.4, laugh: 1.6, nod: 1, shake: 1, wave: 1.6, gesture: 2.4, point: .8, clap: 1.6, raise: 1.2, phone: 1, cross: .8, shock: .7, armsup: .7, dance: 3, sit: 1.2, bend: 1.6, lie: 1.4, stand: 1 };
+const ACT_DUR = { expr: .5, watch: 2.5, browse: 1, read: 1, lean: 1, dress: 2.4, walk: 2, run: 1.5, jump: .8, turn: .8, look: .6, eyes: .4, talk: 2.4, laugh: 1.6, nod: 1, shake: 1, wave: 1.6, gesture: 2.4, point: .8, clap: 1.6, raise: 1.2, phone: 1, cross: .8, shock: .7, armsup: .7, dance: 3, sit: 1.2, bend: 1.6, lie: 1.4, stand: 1 };
 
 const CAST = {
   man: { ar: 'رجل', age: 'adult', h: 176, build: 1, skin: '#c99a74', hair: 'short', hairC: '#2b1d14', top: '#ece5d6', bot: '#44502f', btype: 'pants', sleeves: 0, acc: {} },
@@ -152,6 +166,9 @@ const PROPS = {
   bed: { ar: 'سرير', color: '#3f5f7a' }, desk: { ar: 'مكتب', color: '#6e4a31' }, lamp: { ar: 'مصباح', color: '#e9c98f' },
   door: { ar: 'باب', color: '#5b3a25' }, shelf: { ar: 'خزانة كتب', color: '#6e4a31' }, tv: { ar: 'تلفاز', color: '#222428' },
   board: { ar: 'سبورة', color: '#2e4a3c' }, box: { ar: 'صندوق', color: '#b98a55' }, plant: { ar: 'نبتة', color: '#4f8a46' },
+  teapot: { ar: 'برّاد شاي', color: '#c9c9c9' }, glass: { ar: 'كأس شاي', color: '#d7b86a' }, cup: { ar: 'فنجان', color: '#efe9dc' }, plate: { ar: 'صحن', color: '#efe9dc' },
+  book: { ar: 'كتاب', color: '#7a2a2a' }, laptop: { ar: 'حاسوب محمول', color: '#3a3d42' }, phone: { ar: 'هاتف', color: '#1c1d20' }, bottle: { ar: 'قنينة', color: '#4f7a5a' },
+  bag: { ar: 'حقيبة', color: '#6b3f2a' }, candle: { ar: 'شمعة', color: '#f2ead9' }, vase: { ar: 'مزهرية', color: '#2f6f8a' }, radio: { ar: 'مذياع', color: '#6e4a31' },
   car: { ar: 'سيارة', color: '#c23b2e' }, streetlight: { ar: 'عمود إنارة', color: '#3a3d42' }, bench: { ar: 'كرسي حديقة', color: '#7a5434' },
   wall: { ar: 'جدار', color: '#e7dcc8' }, ctable: { ar: 'طاولة مقهى', color: '#d8d0c0' }, counter: { ar: 'كونتوار', color: '#6e4a31' },
   lantern: { ar: 'فانوس', color: '#c9a24a' }, parasol: { ar: 'مظلة شاطئ', color: '#e7a83a' },

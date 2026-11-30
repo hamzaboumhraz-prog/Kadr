@@ -201,6 +201,7 @@ function edHuman(s) {
   return `<section>${edHead(s)}
   ${rng('الطول', 'h', 50, 215, 1, s.h, 'item')}${rng('البنية', 'build', .75, 1.45, .01, s.build || 1, 'item')}${rng('الاتجاه', 'rot', -180, 180, 1, s.rot || 0, 'item')}
   <div class="row"><span>الوضعية</span><div class="chips">${Object.entries(POSE_AR).map(([k, v]) => chip(v, (s.pose || 'stand') === k, `data-act="set" data-f="pose" data-v="${k}" data-s="item"`)).join('')}</div></div>
+  <div class="row"><span>ملامح الوجه</span><div class="chips">${Object.entries(EXPRS).map(([k, e]) => chip(e.ar, (s.expr || 'neutral') === k, `data-act="set" data-f="expr" data-v="${k}" data-s="item"`)).join('')}</div></div>
   <div class="row"><span>العمر</span><div class="chips">${[['child', 'طفل'], ['adult', 'بالغ'], ['elder', 'مسنّ']].map(([k, v]) => chip(v, s.age === k, `data-act="set" data-f="age" data-v="${k}" data-s="item"`)).join('')}</div></div>
   <div class="row"><span>البشرة</span>${sws('skin', SKINS, s.skin, 'item')}</div>
   <div class="row"><span>الشعر</span><div class="chips">${Object.entries(HAIRS).map(([k, v]) => chip(v, s.hair === k, `data-act="set" data-f="hair" data-v="${k}" data-s="item"`)).join('')}</div></div>
@@ -225,11 +226,12 @@ function edActs(s) {
     const picking = RT.pick && RT.pick.id === s.id && RT.pick.ai === i;
     let extra = '';
     if (a.type === 'walk' || a.type === 'run') extra = `<button class="mini" data-act="showPath" data-ai="${i}">${IC.pin} عدّل الوجهة</button>`;
+    if (a.type === 'expr') extra = `<select data-ai="${i}" data-af="ev" aria-label="التعبير">${selOpts(Object.entries(EXPRS).map(([k, e]) => [k, e.ar]), a.v || 'happy')}</select>`;
     if (a.type === 'eyes') extra = `<select data-ai="${i}" data-af="v" aria-label="الاتجاه">${selOpts([[0, 'إلى الأمام'], [-1, 'يمينًا'], [1, 'يسارًا'], [2, 'إلى الأعلى'], [-2, 'إلى الأسفل']], a.v == null ? 1 : a.v)}</select>`;
     if (a.type === 'turn') extra = `<select data-ai="${i}" data-af="v" aria-label="الاتجاه">${selOpts([[-180, 'استدارة كاملة'], [-90, 'يمينًا 90°'], [-45, 'يمينًا 45°'], [45, 'يسارًا 45°'], [90, 'يسارًا 90°']], a.v == null ? 90 : a.v)}</select>`;
     if (a.type === 'watch') extra = `<select data-ai="${i}" data-af="to" aria-label="يتابع من">${ST.items.filter(x => x.id !== s.id).map(x => `<option value="${x.id}"${x.id === a.to ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
     if (a.type === 'look') extra = `<select data-ai="${i}" data-af="v" aria-label="الاتجاه">${selOpts([[-70, 'إلى اليمين'], [-30, 'قليلًا يمينًا'], [0, 'إلى الأمام'], [30, 'قليلًا يسارًا'], [70, 'إلى اليسار']], a.v == null ? 60 : a.v)}</select>`;
-    const line = a.type === 'talk' ? `<div class="lineed"><textarea rows="2" data-ai="${i}" data-af="line" placeholder="ماذا يقول؟ اكتب الجملة هنا" aria-label="جملة الحوار">${esc(a.line || '')}</textarea>${a.line ? `<button class="mini" data-act="sayAct" data-ai="${i}" aria-label="استمع إلى الجملة" title="استمع">${IC.play}</button>` : ''}</div>` : '';
+    const line = a.type === 'talk' ? `<div class="lineed"><textarea rows="2" data-ai="${i}" data-af="line" placeholder="ماذا يقول؟ اكتب الجملة هنا" aria-label="جملة الحوار">${esc(a.line || '')}</textarea>${a.line && !a.rec ? `<button class="mini" data-act="sayAct" data-ai="${i}" aria-label="استمع إلى الجملة" title="استمع">${IC.play}</button>` : ''}${a.rec ? `<button class="mini on" data-snd="linePlay" data-id="${s.id}" data-ai="${i}" title="استمع إلى تسجيلك">${IC.play}</button><button class="mini" data-snd="lineDel" data-id="${s.id}" data-ai="${i}" title="احذف التسجيل">${IC.trash}</button>` : ''}<button class="mini${a.rec ? '' : ' mic'}" data-snd="line" data-id="${s.id}" data-ai="${i}" title="${a.rec ? 'أعد التسجيل' : 'سجّل الجملة بصوتك'}" aria-label="سجّل الجملة بصوتك">🎙</button></div>` : '';
     return `<div class="actrow"><div class="at">${actLabel(a, s)}${a.line ? `: <span class="lq">«${esc(a.line.length > 28 ? a.line.slice(0, 28) + '…' : a.line)}»</span>` : ''}</div><button class="mini" data-act="delAct" data-ai="${i}" aria-label="حذف الحركة">${IC.trash}</button>
     <div class="ap"><label>من <input type="number" step=".1" min="0" value="${fmt(a.t)}" data-ai="${i}" data-af="t"></label><label>المدة <input type="number" step=".1" min=".1" value="${fmt(a.dur)}" data-ai="${i}" data-af="dur"></label>${extra}</div>${line}</div>`;
   }).join('');
@@ -305,6 +307,7 @@ function pEdit() {
   return `<section><div class="btns"><button class="btn pri" data-act="playEdit">${IC.play} شغّل المونتاج</button><button class="btn" data-act="cine">${IC.cine} عرض سينمائي</button><button class="btn" data-act="export">${IC.film} تصدير فيديو</button><button class="btn" data-act="board">${IC.board} لوحة القصة</button><button class="btn" data-act="copyList">${IC.copy} نسخ قائمة اللقطات</button></div></section>
   <section><h3>اللقطات <small>${ST.shots.length} · <bdi dir="ltr">${fmt(totalDur())}s</bdi></small></h3>${rows || '<p class="note">لا توجد لقطات بعد.</p>'}
   ${ST.cams.length ? `<div class="addact"><select id="shotCam" aria-label="الكاميرا">${camOpts(RT.cam)}</select><button class="btn pri" data-act="addShotSel">${IC.plus} أضف</button></div>` : ''}</section>
+  ${window.soundSection ? soundSection() : ''}
   <section><h3>ملاحظات المونتاج</h3>${flagsHtml()}</section>`;
 }
 function flagsHtml() {
@@ -343,7 +346,7 @@ function updTransport() {
   $('#tcTot').textContent = fmt(totalDur()); $('#tcBig').textContent = fmt(RT.t);
   $('#bUndo').disabled = HIST.i <= 0; $('#bRedo').disabled = HIST.i >= HIST.s.length - 1;
 }
-function play(from0) { if (!ST.shots.length) return toast('أضف لقطة أولًا'); VOICE.said.clear(); closePop(); hideCtx(); RT.src = 'edit'; RT.quiz = null; RT.camPrevOn = false; if (from0 || RT.t >= totalDur() - .02) RT.t = 0; RT.playing = true; RT.view = 'cam'; RT.lastShot = -1; updTransport(); renderSUI(); RT.dirty = true; }
+function play(from0) { if (!ST.shots.length) return toast('أضف لقطة أولًا'); VOICE.said.clear(); if (window.audioPrime) audioPrime(); closePop(); hideCtx(); RT.src = 'edit'; RT.quiz = null; RT.camPrevOn = false; if (from0 || RT.t >= totalDur() - .02) RT.t = 0; RT.playing = true; RT.view = 'cam'; RT.lastShot = -1; updTransport(); renderSUI(); RT.dirty = true; }
 function pause() { RT.playing = false; RT.film = false; hush(); updTransport(); renderSUI(); if (TAB === 'items') renderPanel(); }
 function jumpCut(d) { const st = shotStarts().concat([totalDur()]); RT.src = 'edit'; let t = RT.t; if (d > 0) t = st.find(x => x > RT.t + .01) ?? totalDur(); else t = [...st].reverse().find(x => x < RT.t - .05) ?? 0; RT.t = Math.min(t, Math.max(0, totalDur() - .001)); RT.dirty = true; updPH(true); }
 /* keyboard flight in the 3D director view: W/S forward-back, A/D sideways, Q/E down-up */
@@ -356,13 +359,22 @@ function flyStep(dt) {
   if (KEYS.has('KeyE')) my += 1; if (KEYS.has('KeyQ')) my -= 1;
   ORB.tx += mx * sp; ORB.tz += mz * sp; ORB.ty = clamp(ORB.ty + my * sp, -5, 60); RT.dirty = true;
 }
+/* turn what the director sees into a camera and a shot */
+function camFromHere() {
+  const p = dirCam.position, d = new THREE.Vector3(); dirCam.getWorldDirection(d);
+  const asp = aspV(), vf = dirCam.fov * D2R, hf = 2 * Math.atan(Math.tan(vf / 2) * dirCam.aspect), lens = clamp(Math.round(asp >= 1 ? 18 / Math.tan(hf / 2) : 18 / Math.tan(vf / 2)), 8, 300);
+  const c = newCam({ mode: 'free', target: null, other: null, px: +p.x.toFixed(2), py: +clamp(p.y, .1, 60).toFixed(2), pz: +p.z.toFixed(2), lens }, ST.cams.length);
+  aimCam(c, V3(p.x + d.x * 5, p.y + d.y * 5, p.z + d.z * 5)); ST.cams.push(c);
+  const st = shotStarts(), at = shotAt(RT.t); ST.shots.splice(at ? ST.shots.indexOf(at.s) + 1 : ST.shots.length, 0, { id: nid('s'), cam: c.id, dur: 3, trans: 'cut' });
+  RT.cam = c.id; commit(); toast(`الكاميرا ${c.name}: لقطة جديدة بما تراه الآن (عدسة ${lens}mm)`);
+}
 function dmodeBar() {
-  let el = $('#dmode'); if (!el) { el = document.createElement('div'); el.id = 'dmode'; el.className = 'dmode'; $('#mon').appendChild(el); el.addEventListener('click', e => { const b = e.target.closest('[data-dm]'); if (!b) return; const v = b.dataset.dm; if (v === 'fit') { if (RT.dmode === '2d') planFit(true); else fitOrbit(); RT.dirty = true; return; } RT.dmode = v; hint(v === '2d' ? 'المخطط: اسحب العناصر لتحريكها، والدائرة البرتقالية لتدويرها، ونهاية المسار لتغيير الوجهة. اضغط مطولًا على الأرض ليمشي المختار إليها.' : 'حرّك بإصبع للدوران، وبإصبعين للتقريب والتحريك في كل الاتجاهات. اضغط مرتين على نقطة لتقترب منها.', 4500, 'dm' + v); updDmode(); renderSUI(); RT.dirty = true; }); }
+  let el = $('#dmode'); if (!el) { el = document.createElement('div'); el.id = 'dmode'; el.className = 'dmode'; $('#mon').appendChild(el); el.addEventListener('click', e => { const b = e.target.closest('[data-dm]'); if (!b) return; const v = b.dataset.dm; if (v === 'cam') { camFromHere(); return; } if (v === 'fit') { if (RT.dmode === '2d') planFit(true); else fitOrbit(); RT.dirty = true; return; } RT.dmode = v; hint(v === '2d' ? 'المخطط: اسحب العناصر لتحريكها، والدائرة البرتقالية لتدويرها، ونهاية المسار لتغيير الوجهة. اضغط مطولًا على الأرض ليمشي المختار إليها.' : 'حرّك بإصبع للدوران، وبإصبعين للتقريب والتحريك في كل الاتجاهات. اضغط مرتين على نقطة لتقترب منها.', 4500, 'dm' + v); updDmode(); renderSUI(); RT.dirty = true; }); }
   return el;
 }
 function updDmode() {
   const el = dmodeBar(), on = RT.view === 'dir' && !stageOn() && !document.body.classList.contains('cine'); el.hidden = !on; if (!on) return;
-  el.innerHTML = `<button data-dm="3d" class="${RT.dmode !== '2d' ? 'on' : ''}" aria-pressed="${RT.dmode !== '2d'}">3D</button><button data-dm="2d" class="${RT.dmode === '2d' ? 'on' : ''}" aria-pressed="${RT.dmode === '2d'}">2D</button><button data-dm="fit" aria-label="توسيط العرض" title="توسيط">${IC.target}</button>`;
+  el.innerHTML = `<button data-dm="3d" class="${RT.dmode !== '2d' ? 'on' : ''}" aria-pressed="${RT.dmode !== '2d'}">3D</button><button data-dm="2d" class="${RT.dmode === '2d' ? 'on' : ''}" aria-pressed="${RT.dmode === '2d'}">2D</button><button data-dm="fit" aria-label="توسيط العرض" title="توسيط">${IC.target}</button>${RT.dmode !== '2d' ? `<button data-dm="cam" class="camhere" title="كاميرا من هنا: تحفظ ما تراه الآن كلقطة">${IC.cam}<span>من هنا</span></button>` : ''}`;
 }
 function setView(v) { RT.view = v; updTransport(); renderSUI(); updDmode(); RT.dirty = true; hint(v === 'dir' ? (RT.dmode === '2d' ? 'المخطط: اسحب العناصر، والدائرة البرتقالية للتدوير، ونهاية المسار لتغيير الوجهة. اضغط مطولًا على الأرض ليمشي المختار إليها.' : 'عين المخرج: إصبع للدوران، إصبعان للتقريب والتحريك في كل الاتجاهات، ونقرتان للاقتراب من نقطة. 3D و2D في الأعلى.') : 'عين الكاميرا: انقر على عنصر لتحديده، واسحب داخل الكادر لتدوير الكاميرا.', 4200, 'view-' + v); }
 function cine(on) { document.body.classList.toggle('cine', on); if (on) { RT.prevView = RT.view; RT.view = 'cam'; play(true); hint('اضغط زر الرجوع أو Esc للخروج', 2500, 'cine'); } else { RT.view = RT.prevView || 'cam'; renderSUI(); } updTransport(); setTimeout(onResize, 30); }
@@ -388,7 +400,7 @@ window.onDrawn = (R, pc) => {
 window.onSwapView = () => setView(RT.view === 'cam' ? 'dir' : 'cam');
 window.onSelectItem = id => { RT.sel = id; RT.ctxCam = null; if (!id) RT.selAct = null; renderCtx(true); if (id) { const s = itemById(id); if (TAB !== 'items') switchTab('items'); else renderPanel(); } else if (TAB === 'items') renderPanel(); renderTL(); RT.dirty = true; };
 window.onSelectCam = id => { RT.cam = id; RT.src = id; RT.playing = false; RT.sel = null; RT.ctxCam = id; if (!stageOn()) switchTab('cams'); updTransport(); renderCtx(true); RT.dirty = true; };
-window.onItemMoved = () => commit();
+window.onItemMoved = () => { const s = RT.sel && itemById(RT.sel); if (s) { syncItems(); settleItem(s); } commit(); };
 window.onLongPressGround = g => {
   const s = itemById(RT.sel); if (!s) return;
   const t0 = +RT.t.toFixed(2), st = evalItem(s, t0), dist = Math.hypot(g.x - st.x, g.z - st.z); if (dist < .25) return;
@@ -411,7 +423,7 @@ window.onMonResize = () => { renderTL(); };
 function freeSpot() {
   for (let r = 0; r < 8; r++) for (let k = 0; k < Math.max(1, r * 6); k++) {
     const a = k / Math.max(1, r * 6) * TAU, x = +(ORB.tx + Math.cos(a) * r * .9).toFixed(2), z = +(ORB.tz + Math.sin(a) * r * .9).toFixed(2);
-    if (!ST.items.some(s => Math.hypot(s.x - x, s.z - z) < .85)) return [x, z];
+    if (!ST.items.some(s => Math.hypot(s.x - x, s.z - z) < .85) && !(typeof envMeshes === 'function' && spotBlocked(x, z, envMeshes()))) return [x, z];
   }
   return [0, 0];
 }
@@ -425,7 +437,7 @@ function addItem(type) {
 function addAction(s, type, tAt) {
   const t0 = +(tAt == null ? RT.t : tAt).toFixed(2), st = evalItem(s, t0), a = { type, t: t0, dur: ACT_DUR[type] || 1 };
   if (type === 'walk' || type === 'run') { const d = type === 'run' ? 5 : 2.5; a.tx = +(st.x + Math.sin(st.rot) * d).toFixed(2); a.tz = +(st.z + Math.cos(st.rot) * d).toFixed(2); }
-  if (type === 'turn') a.v = 90; if (type === 'look') a.v = 60; if (type === 'eyes') a.v = 1;
+  if (type === 'turn') a.v = 90; if (type === 'look') a.v = 60; if (type === 'eyes') a.v = 1; if (type === 'expr') a.v = 'happy';
   if (type === 'watch') { const o = ST.items.find(x => x.id !== s.id && x.kind !== 'prop') || ST.items.find(x => x.id !== s.id); if (!o) { toast('أضف شخصًا أو شيئًا آخر ليتابعه بنظره'); return -1; } a.to = o.id; }
   s.actions.push(a); const ai = s.actions.length - 1; RT.sel = s.id; RT.selAct = { id: s.id, ai }; commit();
   if (type === 'walk' || type === 'run') showPath(s.id, ai);
@@ -495,7 +507,7 @@ function onPanelClick(e) {
   if (e.target.closest('select,input,textarea') && b.dataset.act === 'selShot') return;
   const A = b.dataset.act, v = b.dataset.v, sel = itemById(RT.sel), cam = camById(RT.cam);
   switch (A) {
-    case 'env': ST.env = v; ST.light = ENVS[v].light; fitOrbit(); commit(); break;
+    case 'env': ST.env = v; ST.light = ENVS[v].light; { const n = settleAll(); if (n) toast(`نقلتُ ${n} من العناصر كانت داخل ديكور المكان الجديد`); } fitOrbit(); commit(); break;
     case 'light': ST.light = v; ST.lt = {}; commit(); break;
     case 'ltReset': ST.lt = {}; commit(); break;
     case 'sayAct': { const s2 = itemById(RT.sel), a = s2 && s2.actions[+b.dataset.ai]; if (a && a.line) sayLine(a.line, a.dur, true); break; }
@@ -522,7 +534,7 @@ function onPanelClick(e) {
     case 'pjLoad': try { const S = JSON.parse($('#pj').value); if (!S || !Array.isArray(S.items)) throw 0; closeModal(); setState(S, 'تم تحميل المشروع'); } catch (err) { toast('النص ليس مشروعًا صالحًا'); } break;
     case 'add': addItem(v); break;
     case 'sel': RT.sel = v; const s0 = itemById(v); if (s0) { ORB.tx = s0.x; ORB.tz = s0.z; } renderPanel(); renderTL(); RT.dirty = true; break;
-    case 'set': { const o = scopeObj(b.dataset.s); if (!o) break; o[b.dataset.f] = b.dataset.n != null ? +v : v; if (b.dataset.s === 'cam' && b.dataset.f === 'move' && v === 'hand' && o.amt == null) o.amt = 1; if (b.dataset.s === 'cam') { RT.src = o.id; RT.quiz = null; RT.playing = false; } commit(); break; }
+    case 'set': { const o = scopeObj(b.dataset.s); if (!o) break; o[b.dataset.f] = b.dataset.n != null ? +v : v; if (b.dataset.s === 'cam' && b.dataset.f === 'move' && v === 'hand' && o.amt == null) o.amt = 1; if (b.dataset.s === 'cam') { RT.src = o.id; RT.quiz = null; RT.playing = false; } if (b.dataset.s === 'item' && b.dataset.f === 'pose' && v === 'sit') settleItem(o); commit(); break; }
     case 'acc': if (sel) { sel.acc = sel.acc || {}; sel.acc[v] = sel.acc[v] ? 0 : 1; if (v === 'cap' && sel.acc.cap) sel.acc.fez = 0; if (v === 'fez' && sel.acc.fez) sel.acc.cap = 0; commit(); } break;
     case 'dup': if (sel) { const c = JSON.parse(JSON.stringify(sel)); c.id = nid('i'); c.x += .9; c.name += ' (نسخة)'; ST.items.push(c); RT.sel = c.id; commit(); } break;
     case 'del': if (sel) delItem(sel.id); break;
@@ -580,7 +592,7 @@ function onPanelChange(e) {
   const el = e.target;
   if (el.id === 'bdFile') return handleBd(el);
   if (el.dataset.f && el.dataset.s) { const o = scopeObj(el.dataset.s); if (!o) return; let v = el.value; if (el.type === 'range') v = +v; if (el.tagName === 'SELECT' && el.dataset.f === 'other' && !v) v = null; o[el.dataset.f] = v; if (el.dataset.s === 'cam') RT.src = o.id; commit(); return; }
-  if (el.dataset.ai != null && el.dataset.af) { const s = itemById(RT.sel), a = s && s.actions[+el.dataset.ai]; if (!a) return; if (el.dataset.af === 'to') { a.to = el.value; commit(); return; } if (el.dataset.af === 'line') { a.line = el.value.trim(); if (a.line) a.dur = lineDur(a.line); else delete a.line; commit(); return; } let v = +el.value; if (el.dataset.af === 'dur') v = Math.max(.1, v); if (el.dataset.af === 't') v = Math.max(0, v); a[el.dataset.af] = v; commit(); return; }
+  if (el.dataset.ai != null && el.dataset.af) { const s = itemById(RT.sel), a = s && s.actions[+el.dataset.ai]; if (!a) return; if (el.dataset.af === 'to') { a.to = el.value; commit(); return; } if (el.dataset.af === 'ev') { a.v = el.value; commit(); return; } if (el.dataset.af === 'line') { a.line = el.value.trim(); if (a.line) a.dur = lineDur(a.line); else delete a.line; commit(); return; } let v = +el.value; if (el.dataset.af === 'dur') v = Math.max(.1, v); if (el.dataset.af === 't') v = Math.max(0, v); a[el.dataset.af] = v; commit(); return; }
   if (el.dataset.shot != null) { const sh = ST.shots[+el.dataset.shot]; if (sh) { sh[el.dataset.sf] = el.value; commit(); } }
 }
 function bindAll() {
@@ -633,7 +645,7 @@ function sayLine(text, dur, now) {
 function hush() { VOICE.said.clear(); if (window.AndroidBridge && AndroidBridge.hush) { try { AndroidBridge.hush(); } catch (e) { } } else if (window.speechSynthesis) speechSynthesis.cancel(); }
 function voiceTick(t0, t1) {
   if (!VOICE.on || t1 < t0) return;
-  ST.items.forEach(s => (s.actions || []).forEach(a => { if (a.type === 'talk' && a.line && a.t >= t0 && a.t < t1) { const k = s.id + '|' + a.t; if (!VOICE.said.has(k)) { VOICE.said.add(k); sayLine(a.line, a.dur); } } }));
+  ST.items.forEach(s => (s.actions || []).forEach(a => { if (a.type === 'talk' && a.line && !a.rec && a.t >= t0 && a.t < t1) { const k = s.id + '|' + a.t; if (!VOICE.said.has(k)) { VOICE.said.add(k); sayLine(a.line, a.dur); } } }));
 }
 function loop(now) {
   const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; orbStep(dt); if (RT.view === 'dir' && RT.dmode !== '2d' && KEYS.size) flyStep(dt);
@@ -642,6 +654,7 @@ function loop(now) {
     if (RT.t >= end) { const film = RT.film; if (film && filmNext()) { } else if (RT.loop && !film) { RT.t = 0; RT.lastShot = -1; VOICE.said.clear(); } else { RT.t = Math.max(0, end - .001); RT.playing = false; updTransport(); if (document.body.classList.contains('cine')) setTimeout(() => cine(false), 600); } }
     RT.dirty = true;
   }
+  if (window.audioTick) audioTick(RT.t, RT.playing);
   if (RT.camPrevOn) { RT.camPrev += dt / 3; if (RT.camPrev > 1.25) RT.camPrev = 0; RT.dirty = true; }
   if (RT.dirty && !document.body.classList.contains('homeon')) { RT.dirty = false; try { draw(); } catch (err) { console.error(err); } }
   requestAnimationFrame(loop);
@@ -653,7 +666,7 @@ function boot() {
   ST = normalize(blankScene('studio')); RT.cam = ST.cams[0] ? ST.cams[0].id : null;
   init3D(); fitOrbit(); refreshWorld();
   HIST.s = [JSON.stringify(ST)]; HIST.i = 0;
-  renderTabs(); renderAll(); registerSW(); bindProject(); bindLib();
+  renderTabs(); renderAll(); registerSW(); bindProject(); bindLib(); bindAudio();
   requestAnimationFrame(loop);
   showHome();
 }

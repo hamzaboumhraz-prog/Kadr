@@ -10,7 +10,10 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.util.Base64;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -37,6 +40,8 @@ import java.util.Locale;
 public class MainActivity extends Activity {
   private static final String HOST = "appassets.androidplatform.net";
   private static final int PICK_FILE = 41;
+  private static final int MIC = 42;
+  private PermissionRequest pendingMic;
   private WebView web;
   private ValueCallback<Uri[]> fileCallback;
 
@@ -85,6 +90,18 @@ public class MainActivity extends Activity {
           return false;
         }
         return true;
+      }
+      /* microphone for recording dialogue: ask Android once, then let the page record */
+      @Override
+      public void onPermissionRequest(final PermissionRequest request) {
+        runOnUiThread(() -> {
+          boolean wantsMic = false;
+          for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
+          if (!wantsMic) { request.deny(); return; }
+          if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { request.grant(new String[]{ PermissionRequest.RESOURCE_AUDIO_CAPTURE }); return; }
+          pendingMic = request;
+          requestPermissions(new String[]{ Manifest.permission.RECORD_AUDIO }, MIC);
+        });
       }
     });
 
@@ -153,6 +170,15 @@ public class MainActivity extends Activity {
   }
 
   /** Called from the page. Small files: saveFile(name, base64, mime). Large files in pieces: saveBegin, saveChunk…, saveEnd. */
+  @Override
+  public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+    if (code == MIC && pendingMic != null) {
+      if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingMic.grant(new String[]{ PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+      else pendingMic.deny();
+      pendingMic = null;
+    }
+    super.onRequestPermissionsResult(code, perms, res);
+  }
   @Override protected void onDestroy() { if (tts != null) { tts.stop(); tts.shutdown(); } super.onDestroy(); }
   private TextToSpeech tts; private boolean ttsReady = false;
   private void initTts() { if (tts == null) tts = new TextToSpeech(this, st -> ttsReady = st == TextToSpeech.SUCCESS); }

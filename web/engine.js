@@ -40,7 +40,7 @@ function init3D() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.autoClear = false;
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
   scene = new THREE.Scene();
-  SKY = makeSky(); scene.add(SKY.mesh); scene.onBeforeRender = (r, sc, cam) => cutWalls(cam); pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); ENVSKY = makeSky(true); envScene.add(ENVSKY.mesh);
+  SKY = makeSky(); scene.add(SKY.mesh); scene.onBeforeRender = (r, sc, cam) => { cutWalls(cam); if (cam === dirCam) cutOccluders(cam); else uncutOccluders(); }; pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); ENVSKY = makeSky(true); envScene.add(ENVSKY.mesh);
   hemi = new THREE.HemisphereLight(0xffffff, 0x444444, .6); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xffffff, .9); sun.castShadow = true;
   const ms = innerWidth < 700 ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms);
@@ -167,7 +167,7 @@ function actionCenter() {
 }
 
 /* ---------- items ---------- */
-function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock'].forEach(k => delete o[k]); return JSON.stringify(o); }
+function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock', 'expr', 'y'].forEach(k => delete o[k]); return JSON.stringify(o); }
 /* big things (a wall, a truck, a whole building brought in as an object) arrive locked so touches move the camera, not them */
 function autoLock(s, o) {
   if (s.lock !== undefined || s.kind === 'human' || !o || !o.root || o.pending) return;
@@ -212,6 +212,7 @@ const wrapA = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 function evalItem(s, t, shallow) {
   const st = { x: s.x, z: s.z, rot: (s.rot || 0) * D2R, pose: Object.assign({}, POSES[s.pose] || POSES.stand), gait: 0, gA: 0, run: 0, wave: 0, waveT: 0, hold: POSE_HOLD[s.pose] || null, moving: false, jumpY: 0, crouch: 0, talk: 0, laugh: 0, nod: 0, shakeH: 0, clap: 0, gest: 0, dance: 0, bend: 0, gazeX: 0, gazeY: 0, fx: 0, dress: 0, asit: s.pose === 'sit' ? 1 : 0, alie: s.pose === 'lie' ? 1 : 0 };
   const animal = s.kind === 'animal';
+  st.ex = Object.assign({ browY: 0, browIn: 0, lid: 0, corner: 0, mouthW: 0, open: 0, neck: 0 }, (EXPRS[s.expr] || EXPRS.neutral).p);
   const env = p => Math.max(0, Math.min(1, p * 6, (1 - p) * 6));
   const acts = (s.actions || []).slice().sort((a, b) => a.t - b.t);
   for (const a of acts) {
@@ -241,7 +242,7 @@ function evalItem(s, t, shallow) {
       case 'dress': if (p < 1) { st.dress = env(p); st.dressP = p; st.fx = el; } break;
       case 'wave': if (p < 1) { st.wave = Math.pow(Math.sin(Math.PI * p), .3); st.waveT = el; } break;
       case 'jump': if (p < 1) { const q = clamp((p - .15) / .7, 0, 1); st.jumpY = Math.sin(Math.PI * q) * .45; st.crouch = Math.max(0, 1 - p / .15) * (p < .15 ? Math.sin(Math.PI * p / .15) : 0) + (p > .85 ? Math.sin(Math.PI * (p - .85) / .15) : 0); } break;
-      case 'talk': if (p < 1) { st.talk = Math.max(st.talk, env(p)); st.fx = el; if (a.line) { st.line = a.line; st.lineP = el / Math.max(.1, dur - .15); } } break;
+      case 'talk': if (p < 1) { st.talk = Math.max(st.talk, env(p)); st.fx = el; if (a.rec && window.ampAt && AUD.meta[a.rec]) st.recAmp = ampAt(a.rec, el); else if (a.line) { st.line = a.line; st.lineP = el / Math.max(.1, dur - .15); } } break;
       case 'laugh': if (p < 1) { st.laugh = env(p); st.fx = el; } break;
       case 'nod': if (p < 1) { st.nod = env(p); st.fx = el; } break;
       case 'shake': if (p < 1) { st.shakeH = env(p); st.fx = el; } break;
@@ -249,6 +250,7 @@ function evalItem(s, t, shallow) {
       case 'gesture': if (p < 1) { st.gest = env(p); st.talk = Math.max(st.talk, env(p)); st.fx = el; } break;
       case 'dance': if (p < 1) { st.dance = env(p); st.fx = el; } break;
       case 'bend': if (p < 1) st.bend = Math.sin(Math.PI * p); break;
+      case 'expr': { const T = (EXPRS[a.v] || EXPRS.neutral).p, k = smooth(clamp(el / Math.max(.15, Math.min(dur, .6)), 0, 1)); for (const key in st.ex) st.ex[key] = lerp(st.ex[key], T[key] || 0, k); break; }
       case 'eyes': { const v = a.v == null ? 1 : a.v, gx = Math.abs(v) === 1 ? v : 0, gy = v === 2 ? 1 : v === -2 ? -1 : 0, k = smooth(clamp(p * 3, 0, 1)); st.gazeX = lerp(st.gazeX, gx, k); st.gazeY = lerp(st.gazeY, gy, k); break; }
       default: {
         const pk = ACTS[a.type] && ACTS[a.type].pose;
@@ -260,12 +262,12 @@ function evalItem(s, t, shallow) {
 }
 function setPose(o, P) {
   const r = o.rig, U = r.P.uLeg;
-  r.pelvis.position.set(0, r.hipH + P.hipY * U, P.hipZ * U);
-  r.spine.rotation.set(P.spine, 0, 0);
-  r.neck.rotation.set(P.neckX, P.neckY, 0);
+  r.pelvis.position.set((P.hipX || 0) * U, r.hipH + P.hipY * U, P.hipZ * U); r.pelvis.rotation.set(0, P.pelY || 0, P.pelZ || 0, 'YXZ');
+  r.spine.rotation.set(P.spine, P.spY || 0, P.spZ || 0, 'YXZ');
+  r.neck.rotation.set(P.neckX, P.neckY, P.neckZ || 0);
   r.lSh.rotation.set(-P.lShX, 0, P.lShZ); r.rSh.rotation.set(-P.rShX, 0, -P.rShZ);
   r.lEl.rotation.set(-P.lEl, 0, 0); r.rEl.rotation.set(-P.rEl, 0, 0);
-  r.lHip.rotation.set(-P.lHipX, 0, 0); r.rHip.rotation.set(-P.rHipX, 0, 0);
+  r.lHip.rotation.set(-P.lHipX, 0, P.lHipZ || 0); r.rHip.rotation.set(-P.rHipX, 0, -(P.rHipZ || 0));
   r.lKnee.rotation.set(P.lKnee, 0, 0); r.rKnee.rotation.set(P.rKnee, 0, 0);
   r.body.rotation.x = -Math.PI / 2 * P.lie; r.body.position.y = P.lie * (.5 / o.sc + .14);
 }
@@ -302,13 +304,21 @@ function poseHuman(o, st, t) {
   if (st.clap > 0) { const c = st.clap, k = .5 + .5 * Math.sin(T * 14); P.lShX = lerp(P.lShX, 1.05, c); P.rShX = lerp(P.rShX, 1.05, c); P.lEl = lerp(P.lEl, .75, c); P.rEl = lerp(P.rEl, .75, c); P.lShZ = lerp(P.lShZ, -.32 + .34 * k, c); P.rShZ = lerp(P.rShZ, -.32 + .34 * k, c); }
   if (st.dance > 0) { const d = st.dance, b = .5 + .5 * Math.sin(T * 12); P.spine += .1 * Math.sin(T * 6) * d; P.lShZ = lerp(P.lShZ, 1.5 + .5 * Math.sin(T * 6), d); P.rShZ = lerp(P.rShZ, 1.5 + .5 * Math.sin(T * 6 + Math.PI), d); P.lEl = lerp(P.lEl, 1.1, d); P.rEl = lerp(P.rEl, 1.1, d); P.lKnee += .3 * b * d; P.rKnee += .3 * b * d; P.hipY -= .06 * b * d; P.neckX += .08 * Math.sin(T * 12) * d; }
   if (!st.moving) P.spine += .012 * Math.sin(t * 1.7 + o.seed);
+  if (st.gA < .05 && P.lie < .05 && Math.abs(P.hipY) < .03 && P.lKnee < .3 && P.rKnee < .3) {
+    const sd = (o.seed % 2 ? 1 : -1), w = sd * (.75 + .25 * Math.sin(t * .23 + o.seed * 1.7)), br = Math.sin(t * 1.55 + o.seed);
+    P.hipX += .035 * w; P.pelZ -= .05 * w; P.spZ += .045 * w; P.neckZ = (P.neckZ || 0) - .02 * w;
+    if (w > 0) { P.lKnee += .14 * w; P.lHipX += .06 * w; P.lHipZ += .03 * w; } else { P.rKnee -= .14 * w; P.rHipX -= .06 * w; P.rHipZ -= .03 * w; }
+    P.lEl += .1; P.rEl += .1; P.lShZ += .02 * br; P.rShZ += .02 * br; P.spine -= .008 * br; P.neckY += .05 * Math.sin(t * .37 + o.seed * 2.3);
+  }
   if (o.elder) { P.spine += .22 * (1 - P.lie); P.neckX -= .16; P.lKnee += .1; P.rKnee += .1; }
   if (st.gA > 0) {
     const stride = r.P.uLeg * (st.run ? 4.6 : 3.3), ph = st.gait / stride * TAU, A = st.gA * (st.run ? 1.45 : 1), s1 = Math.sin(ph);
+    const c1 = Math.cos(ph), Ab = Math.min(1, A);
     P.lHipX += .42 * A * s1; P.rHipX -= .42 * A * s1;
-    P.lKnee += .6 * A * Math.max(0, Math.cos(ph)); P.rKnee += .6 * A * Math.max(0, -Math.cos(ph));
-    if (!st.hold) { P.lShX -= .34 * A * s1; P.rShX += .34 * A * s1; }
+    P.lKnee += .62 * A * Math.max(0, c1) + .08 * Ab; P.rKnee += .62 * A * Math.max(0, -c1) + .08 * Ab;
+    if (!st.hold) { P.lShX -= .34 * A * s1; P.rShX += .34 * A * s1; P.lEl += (.18 + .2 * Math.max(0, -s1)) * Ab; P.rEl += (.18 + .2 * Math.max(0, s1)) * Ab; }
     P.hipY -= .035 * A * Math.abs(s1);
+    P.pelY += .13 * Ab * s1; P.spY -= .2 * Ab * s1; P.pelZ += .045 * Ab * c1; P.spZ -= .03 * Ab * c1; P.hipX += .025 * Ab * c1; P.neckY += .06 * Ab * s1;
     if (st.run) { P.spine += .2 * st.gA; P.lEl += 1.2 * st.gA; P.rEl += 1.2 * st.gA; }
   }
   if (st.wave > 0) { const w = st.wave; P.rShZ = lerp(P.rShZ, 2.6, w); P.rShX = lerp(P.rShX, .1, w); P.rEl = lerp(P.rEl, .45, w) + Math.sin(st.waveT * 11) * .45 * w; }
@@ -316,13 +326,15 @@ function poseHuman(o, st, t) {
     P.lShX = lerp(P.lShX, -.55, a1 * d); P.lShZ = lerp(P.lShZ, .55, a1 * d); P.lEl = lerp(P.lEl, .35, a1 * d);
     P.rShX = lerp(P.rShX, -.55, a2 * d); P.rShZ = lerp(P.rShZ, .55, a2 * d); P.rEl = lerp(P.rEl, .35, a2 * d);
     P.spine += .08 * Math.sin(st.fx * 5) * d; P.neckX += .12 * d; }
+  const X = st.ex || {}; P.neckX += X.neck || 0;
   setPose(o, P);
   o.hold.binoc.visible = st.hold === 'binoc'; o.hold.phone.visible = st.hold === 'phone'; if (o.hold.tphone) o.hold.tphone.visible = st.hold === 'tphone'; if (o.hold.book) o.hold.book.visible = st.hold === 'book';
-  const lip = st.line ? visemeOpen(st.line, st.lineP) : st.talk * (.5 + .5 * Math.sin(st.fx * 15)) * (.55 + .45 * Math.sin(st.fx * 5.3 + 1));
+  const lip = st.recAmp != null ? Math.min(1, st.recAmp) : st.line ? visemeOpen(st.line, st.lineP) : st.talk * (.5 + .5 * Math.sin(st.fx * 15)) * (.55 + .45 * Math.sin(st.fx * 5.3 + 1));
   const bl = st.hold === 'binoc' ? 0 : blinkAt(t, o.seed), open = Math.max(st.line ? lip * st.talk : lip, st.laugh * (.65 + .2 * Math.sin(st.fx * 18)), st.hold === null && P.lShX > 2 ? .5 : 0, st.dance * .35);
-  r.eyes.forEach(e => { e.g.scale.y = 1 - .92 * bl; e.p.position.x = st.gazeX * r.r * .055; e.p.position.y = st.gazeY * r.r * .05; });
-  r.mouth.scale.y = .2 + open * .85; r.mouth.scale.x = 1.25 + st.laugh * .25; if (r.lipLo) r.lipLo.position.y = r.r * (.55 - open * .1);
-  const browUp = (P.lShX > 2 ? .07 : 0) + st.laugh * .03; r.brows.forEach(b => { b.position.y = r.r * 1.33 + browUp * r.r; });
+  const lidK = X.lid > 0 ? 1 - X.lid * .5 : 1 - X.lid * .16, op = Math.max(open, X.open || 0), cn = (X.corner || 0) + st.laugh * .8, wd = (X.mouthW || 0) + Math.max(0, cn) * .12;
+  r.eyes.forEach(e => { e.g.scale.y = (1 - .92 * bl) * lidK; e.p.position.x = st.gazeX * r.r * .055; e.p.position.y = st.gazeY * r.r * .05; });
+  if (r.mouthG) r.mouthG.update(clamp(cn, -1.2, 1.4), clamp(op, 0, 1.2), clamp(wd + st.laugh * .15, -.4, .6));
+  const browUp = (P.lShX > 2 ? .07 : 0) + st.laugh * .03 + (X.browY || 0) * 1.4; r.brows.forEach((b, i) => { const k = i ? 1 : -1; b.position.y = r.r * 1.33 + browUp * r.r; b.rotation.z = -k * .12 - k * (X.browIn || 0) * .45; b.position.x = k * r.r * (.33 - Math.min(0, X.browIn || 0) * .025); });
 }
 function poseAnimal(o, st, t) {
   const r = o.rig, A = st.gA * (st.run ? 1.4 : 1), ph = st.gait / Math.max(.12, r.A.leg * 2.2) * TAU, lie = st.alie || 0, sit = st.asit || 0, four = r.legs.length === 4;
@@ -335,7 +347,7 @@ function poseAnimal(o, st, t) {
 }
 function applyItem(o, s, t) {
   const st = evalItem(s, t);
-  o.root.position.set(st.x, st.jumpY * (o.kind === 'human' ? o.sc * 1.75 / 1.72 : o.kind === 'animal' ? .7 : 1), st.z); o.root.rotation.set(0, st.rot, 0);
+  o.root.position.set(st.x, (s.kind !== 'human' ? s.y || 0 : 0) + st.jumpY * (o.kind === 'human' ? o.sc * 1.75 / 1.72 : o.kind === 'animal' ? .7 : 1), st.z); o.root.rotation.set(0, st.rot, 0);
   if (o.model) poseModel(o, st, t);
   else if (o.kind === 'human') poseHuman(o, st, t);
   else if (o.kind === 'animal') poseAnimal(o, st, t);
@@ -563,7 +575,7 @@ function updateGizmos(R, pc) {
 function updateMarks() {
   const s = RT.sel && itemById(RT.sel), o = s && OBJ[s.id];
   ringM.visible = !!o;
-  if (o) { const r = s.kind === 'human' ? .45 : Math.max(.45, (o.lastR || .5)); ringM.position.set(o.root.position.x, .03, o.root.position.z); ringM.scale.setScalar(s.kind === 'human' ? 1 : clamp(r / .45, 1, 6)); }
+  if (o) { const r = s.kind === 'human' ? .45 : Math.max(.45, (o.lastR || .5)); ringM.position.set(o.root.position.x, (s.kind !== 'human' ? s.y || 0 : 0) + .03, o.root.position.z); ringM.scale.setScalar(s.kind === 'human' ? 1 : clamp(r / .45, 1, 6)); }
   const ap = axisPair();
   if (ap) {
     const a = OBJ[ap[0]], b = OBJ[ap[1]];
@@ -858,3 +870,59 @@ function analyze() {
   }
   RT.flags = flags; RT.dirty = true;
 }
+
+/* ---------- the ground under things: keep people and objects out of the décor ---------- */
+const _gr = new THREE.Raycaster(), _down = new THREE.Vector3(0, -1, 0), _o3 = new THREE.Vector3();
+function envMeshes() { const a = []; if (envG) envG.traverse(o => { if (o.isMesh && o.visible && o.material !== GHOST && o.userData.roofY == null) a.push(o); }); return a; }
+/* height of the highest surface at x,z (ceilings ignored); 0 on open floor */
+function surfAt(x, z, list, from) { _gr.set(_o3.set(x, from || 2.6, z), _down); _gr.far = 6; const h = _gr.intersectObjects(list, false); return h.length ? h[0].point.y : 0; }
+function spotBlocked(x, z, list, r) { r = r || .28; for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (surfAt(x + dx, z + dz, list) > .2) return true; return false; }
+function nearFree(x, z, list, skipId) {
+  for (let r = 0; r < 14; r++) for (let k = 0, n = Math.max(1, r * 8); k < n; k++) {
+    const a = k / n * TAU, px = x + Math.cos(a) * r * .45, pz = z + Math.sin(a) * r * .45;
+    if (!spotBlocked(px, pz, list) && !ST.items.some(s => s.id !== skipId && !s.y && Math.hypot(s.x - px, s.z - pz) < .7)) return [+px.toFixed(2), +pz.toFixed(2)];
+  }
+  return [x, z];
+}
+/* after the place changes: things that ended up inside the décor step out to the nearest free floor */
+function settleAll() {
+  syncEnv(); const list = envMeshes(); if (!list.length) return 0; let n = 0;
+  for (const s of ST.items) {
+    if (s.lock || s.y) continue;
+    if (!spotBlocked(s.x, s.z, list, s.kind === 'prop' ? .12 : .22)) continue;
+    const [x, z] = nearFree(s.x, s.z, list, s.id), dx = x - s.x, dz = z - s.z; if (!dx && !dz) continue;
+    s.x = x; s.z = z; (s.actions || []).forEach(a => { if (a.tx != null) { a.tx = +(a.tx + dx).toFixed(2); a.tz = +(a.tz + dz).toFixed(2); } }); n++;
+  }
+  return n;
+}
+/* small things rest on tables, shelves and counters; people sitting settle on the nearest seat */
+const SEATS = { chair: [[0, 0]], sofa: [[-.6, 0], [0, 0], [.6, 0]], bench: [[-.5, 0], [.5, 0]], bed: [[0, .55]] };
+function settleItem(s) {
+  if (!s || s.lock) return;
+  if (s.kind === 'human') {
+    const sitting = s.pose === 'sit'; if (!sitting) return;
+    let best = null, bd = .75;
+    for (const p of ST.items) { const S = SEATS[p.type]; if (!S || p === s) continue; const r = (p.rot || 0) * D2R, k = p.scale || 1;
+      S.forEach(([ox, oz]) => { const x = p.x + (ox * Math.cos(r) + oz * Math.sin(r)) * k, z = p.z + (-ox * Math.sin(r) + oz * Math.cos(r)) * k, d = Math.hypot(x - s.x, z - s.z); if (d < bd && !ST.items.some(q => q !== s && q.kind === 'human' && q.pose === 'sit' && Math.hypot(q.x - x, q.z - z) < .3)) { bd = d; best = { x, z, rot: p.rot || 0 }; } }); }
+    if (best) { s.x = +best.x.toFixed(2); s.z = +best.z.toFixed(2); s.rot = best.rot; }
+    return;
+  }
+  const o = OBJ[s.id]; if (!o) return;
+  const small = s.kind === 'animal' ? (o.lastR || .5) < .45 : (o.lastR || .5) < .38; if (!small) { if (s.y) s.y = 0; return; }
+  const list = envMeshes(); ST.items.forEach(q => { if (q !== s && q.kind === 'prop' && OBJ[q.id]) OBJ[q.id].root.traverse(m => { if (m.isMesh) list.push(m); }); });
+  const y = surfAt(s.x, s.z, list, 2.4); s.y = y > .08 && y < 2.3 ? +y.toFixed(3) : 0;
+}
+/* director's view: walls of an imported 3D place that stand between the eye and the action step aside */
+const _bx = new THREE.Box3(), _ray = new THREE.Ray(), _hit = new THREE.Vector3();
+function cutOccluders(cam) {
+  const a = isLib(ST.env) && LIB.items[ST.env.slice(4)]; if (!a || a.fmt !== 'glb' || !envG) return;
+  const T = V3(ORB.tx, Math.max(.9, ORB.ty || .9), ORB.tz), d = cam.position.distanceTo(T); _ray.origin.copy(cam.position); _ray.direction.copy(T).sub(cam.position).normalize();
+  envG.traverse(m => {
+    if (!m.isMesh || m.userData.roofY != null || m.userData.cut) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _bx.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+    const tall = _bx.max.y - _bx.min.y > 1.2, inside = _bx.containsPoint(T) || _bx.containsPoint(cam.position);
+    const block = tall && !inside && _ray.intersectBox(_bx, _hit) && cam.position.distanceTo(_hit) < d - .4;
+    if (block) { if (m.material !== GHOST) { m.userData.occ = m.material; m.material = GHOST; } } else if (m.userData.occ) { m.material = m.userData.occ; m.userData.occ = null; }
+  });
+}
+function uncutOccluders() { if (envG) envG.traverse(m => { if (m.userData && m.userData.occ) { m.material = m.userData.occ; m.userData.occ = null; } }); }

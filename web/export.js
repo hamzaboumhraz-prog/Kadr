@@ -88,6 +88,11 @@ function drawSubs(cx, t, W, H) {
   rows.forEach(r => { cx.direction = /[\u0600-\u06FF]/.test(r) ? 'rtl' : 'ltr'; const w = cx.measureText(r).width + fs * .8; cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(W / 2 - w / 2, y - lh / 2, w, lh); cx.fillStyle = '#fff'; cx.fillText(r, W / 2, y + fs * .04); y += lh; });
   cx.restore();
 }
+async function pickAudioCodec(sr) {
+  if (!window.AudioEncoder || !window.AudioData) return null;
+  for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) { try { const r = await AudioEncoder.isConfigSupported({ codec, sampleRate: sr, numberOfChannels: 2, bitrate: 160000 }); if (r && r.supported) return { codec, mux }; } catch (e) { } }
+  return null;
+}
 async function renderVideo(onP) {
   const asp = aspV(), base = EXP.res === 1080 ? 1080 : 720; let W, H;
   if (asp >= 1) { H = base; W = Math.round(base * asp / 2) * 2; if (W > 1920) { W = 1920; H = Math.round(1920 / asp / 2) * 2; } }
@@ -111,8 +116,18 @@ async function renderVideo(onP) {
     if (expSupportFast()) {
       const codec = await pickCodec(W, H, fps);
       if (codec) {
-        const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+        /* the sound of the whole range, mixed offline: recorded lines, music, effects, ambience */
+        let aud = null, ac = null; const SR = 48000;
+        try { if (window.mixRange) { let off = 0; const parts = segs.map(g => { const p = { S: g.i === curSeg ? ST : PRJ ? PRJ.scenes[g.i] : ST, off }; off += g.n / fps; return p; }); aud = await mixRange(parts, N / fps, SR); if (aud) ac = await pickAudioCodec(SR); } } catch (e) { aud = null; }
+        const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, audio: aud && ac ? { codec: ac.mux, numberOfChannels: 2, sampleRate: SR } : undefined, fastStart: 'in-memory' });
         let encErr = null;
+        if (aud && ac) {
+          const aenc = new AudioEncoder({ output: (ch, meta) => muxer.addAudioChunk(ch, meta), error: e => { encErr = e; } });
+          aenc.configure({ codec: ac.codec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 });
+          const L = aud.getChannelData(0), R = aud.numberOfChannels > 1 ? aud.getChannelData(1) : L, F = 4800;
+          for (let i = 0; i < aud.length; i += F) { const n = Math.min(F, aud.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n); const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data: d }); aenc.encode(ad); ad.close(); if (i % (F * 40) === 0) await tick(); }
+          await aenc.flush(); aenc.close();
+        }
         const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { encErr = e; } });
         enc.configure({ codec, width: W, height: H, bitrate: W * H > 1e6 ? 8e6 : 5e6, framerate: fps });
         for (let i = 0; i < N; i++) {
