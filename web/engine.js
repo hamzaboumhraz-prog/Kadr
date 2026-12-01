@@ -168,7 +168,7 @@ function actionCenter() {
 }
 
 /* ---------- items ---------- */
-function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock', 'expr', 'y', 'fix', 'k', 'gel', 'diff'].forEach(k => delete o[k]); return JSON.stringify(o); }
+function itemHash(s) { const o = Object.assign({}, s); ['x', 'z', 'rot', 'actions', 'name', 'pose', 'id', 'power', 'lc', 'angle', 'tilt', 'aim', 'lock', 'expr', 'y', 'fix', 'k', 'gel', 'diff'].forEach(k => delete o[k]); if (o.face) o.face = o.face.sig || (o.face.v || '').length; if (o.scan) o.scan = o.scan.sig || 1; return JSON.stringify(o); }
 /* big things (a wall, a truck, a whole building brought in as an object) arrive locked so touches move the camera, not them */
 function autoLock(s, o) {
   if (s.lock !== undefined || s.kind === 'human' || !o || !o.root || o.pending) return;

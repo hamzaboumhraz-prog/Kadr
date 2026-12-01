@@ -44,6 +44,9 @@ function initView() {
   const loop = () => {
     requestAnimationFrame(loop); if (document.hidden) return;
     if (!V.pts.size && performance.now() - V.idle > 2500) V.o.th += .003;
+    if (F.demo && F.human && F.human.rig && F.human.rig.face) { const t = performance.now() / 1000, ph = Math.floor(t / 2.5) % 5, k = Math.sin((t % 2.5) / 2.5 * Math.PI);
+      const X = { browY: ph === 3 ? .1 * k : 0, browIn: ph === 4 ? -.8 * k : 0, lid: 0, mouthW: 0 }, cn = ph === 1 ? k : ph === 4 ? -.6 * k : 0, op = ph === 2 ? Math.abs(Math.sin(t * 9)) * .7 : ph === 3 ? .5 * k : 0, bl = (t % 3.1) < .12 ? 1 : 0;
+      F.human.rig.face(op, bl, X, cn); }
     const o = V.o, c = Math.cos(o.ph); V.cam.position.set(Math.sin(o.th) * c * o.d, o.ty + Math.sin(o.ph) * o.d, Math.cos(o.th) * c * o.d); V.cam.lookAt(0, o.ty, 0);
     V.r.render(V.sc, V.cam);
   };
@@ -103,6 +106,10 @@ function photoPanel() {
   <textarea id="card" rows="5" dir="ltr" placeholder="{ &quot;h&quot;: 175, ... }" style="width:100%;border-radius:9px;border:1px solid var(--line);background:var(--bg);padding:8px;font:13px/1.4 monospace"></textarea>
   <div class="btns"><button class="btn pri" data-do="applyCard">طبّق البطاقة</button></div></details>`;
   if (F.P) h += `<div class="photo"><canvas id="pcv"></canvas></div>`;
+  h += `<h3>الوجه</h3><p class="note">صورة قريبة للوجه من الأمام، بإضاءة متساوية ووجه محايد. يُبنى منها رأس يشبهك ويتكلم ويعبّر.</p>
+  <div class="drop" data-pick="face">${s && s.face ? 'اختر صورة وجه أخرى' : 'اختر صورة الوجه أو اسحبها إلى هنا'}</div>
+  ${F.faceThumb ? `<div class="photo" style="max-width:220px"><img src="${F.faceThumb}" style="width:100%;display:block"></div>` : ''}
+  ${s && s.face ? `<div class="btns"><button class="btn" data-do="viewFace">قرّب على الوجه</button><button class="btn" data-do="viewBody">الجسم كاملًا</button><button class="btn" data-do="demo">${F.demo ? 'أوقف التعابير' : 'جرّب التعابير'}</button><button class="btn" data-do="dropFace">احذف الوجه</button></div>` : ''}`;
   if (F.R) h += F.R.warn.map(w => `<p class="note warn">${esc(w)}</p>`).join('');
   if (F.R && F.R.ok) h += `<p class="note">النقاط الملونة هي المواضع التي أُخذت منها الألوان، والخطوط الزرقاء هي القياسات. صحّح ما تراه خطأ، والمعاينة تتغير مباشرة.</p>`;
   if (s) h += editor(s);
@@ -119,13 +126,14 @@ function editor(s) {
   <div class="row"><span>العمر</span><div class="chips">${chip('بالغ', s.age !== 'child', 'data-k="age" data-v="adult"')}${chip('طفل', s.age === 'child', 'data-k="age" data-v="child"')}</div></div>
   <div class="row"><span>البنية</span><input type="range" min=".75" max="1.45" step=".01" value="${s.build}" data-in="build"><output>${Math.round(s.build * 100)}%</output></div>
   <div class="row"><span>البشرة</span><input type="color" value="${s.skin}" data-in="skin"><div class="chips">${SKINS.map(c => sw(c, 'skin')).join('')}</div></div>
-  <div class="row"><span>الشعر</span><div class="chips">${Object.entries(HAIRS).map(([k, t]) => chip(t, s.hair === k, `data-k="hair" data-v="${k}"`)).join('')}</div></div>
+  <div class="row"><span>الشعر</span><div class="chips">${Object.entries(s.face && typeof HAIR_STYLES !== 'undefined' ? Object.fromEntries(Object.entries(HAIR_STYLES).map(([k, v]) => [k, v.ar])) : HAIRS).map(([k, t]) => chip(t, s.hair === k, `data-k="hair" data-v="${k}"`)).join('')}</div></div>
   <div class="row"><span>${s.hair === 'hijab' ? 'لون الحجاب' : 'لون الشعر'}</span><input type="color" value="${s.hairC}" data-in="hairC"><div class="chips">${HAIRC.map(c => sw(c, 'hairC')).join('')}</div></div>
   <div class="row"><span>الأعلى</span><input type="color" value="${s.top}" data-in="top"><div class="chips">${chip('أكمام قصيرة', !s.sleeves, 'data-k="sleeves" data-v="0"')}${chip('أكمام طويلة', !!s.sleeves, 'data-k="sleeves" data-v="1"')}</div></div>
   <div class="row"><span>فوقه</span><div class="chips">${Object.entries(OUTERS).map(([k, t]) => chip(t, (s.outer || 'none') === k, `data-k="outer" data-v="${k}"`)).join('')}</div>${s.outer && s.outer !== 'none' ? `<input type="color" value="${s.outerC}" data-in="outerC">` : ''}</div>
   <div class="row"><span>الأسفل</span><div class="chips">${Object.entries(BTYPES).map(([k, t]) => chip(t, s.btype === k, `data-k="btype" data-v="${k}"`)).join('')}</div>${s.btype !== 'djellaba' ? `<input type="color" value="${s.bot}" data-in="bot">` : ''}</div>
   <div class="row"><span>الحذاء</span><input type="color" value="${s.shoe}" data-in="shoe"></div>
   <div class="row"><span>إضافات</span><div class="chips">${Object.entries(ACCS).map(([k, t]) => chip(t, !!acc[k], `data-acc="${k}"`)).join('')}</div></div>
+  ${s.scan ? '<p class="note">يرتدي ملابس نموذج حقيقي (من تبويب «نموذج GLB»). <button class="btn" data-do="dropScan">انزعها</button></p>' : ''}
   <div class="btns"><button class="btn pri" data-do="addPerson">أضف إلى مكتبة كادر</button></div>
   <div class="btns"><button class="btn" data-do="kadrFile">نزّل ملف <bdi dir="ltr">.kadr</bdi></button><button class="btn" data-do="personGlb">نزّل <bdi dir="ltr">GLB</bdi></button>${F.P ? '<button class="btn" data-do="remeasure">اقرأ الصورة من جديد</button>' : ''}</div>
   <p class="note">داخل كادر تمشي الشخصية وتجلس وتتكلم وتعبّر بوجهها مثل شخصيات التطبيق. ملف <bdi dir="ltr">GLB</bdi> للاستعمال في برامج أخرى مثل Blender.</p>`;
@@ -142,6 +150,25 @@ async function loadPhoto(file) {
   finally { URL.revokeObjectURL(img.src); }
   busy(); remeasure();
 }
+async function loadFace(file) {
+  if (!file || !/^image\//.test(file.type)) { toast('اختر صورة (JPG أو PNG)'); return; }
+  const img = new Image(); img.src = URL.createObjectURL(file); await img.decode().catch(() => { });
+  busy('أجهّز قراءة الوجه… (أول مرة تُحمَّل النماذج)');
+  try {
+    if (typeof realLoad === 'function') await realLoad();
+    const { faceFromPhoto } = await import('./face.js');
+    const r = await faceFromPhoto(img, m => busy(m));
+    if (r.error) { busy(); toast(esc(r.error), 5000); return; }
+    if (!F.spec) F.spec = Object.assign({}, F.sex === 'f' ? CAST.youngwoman : CAST.man, { sex: F.sex, h: F.h, real: 1, shoe: '#2a211c', outer: 'none', outerC: '#2f3b52', acc: {} });
+    F.spec.real = 1; F.spec.face = r.face; F.spec.skin = r.face.skin;
+    if (!F.P && r.hairC) F.spec.hairC = r.hairC;
+    const H0 = F.spec.hair; F.spec.hair = HAIR_STYLES[H0] ? H0 : H0 === 'long' ? 'long' : H0 === 'bald' ? 'bald' : H0 === 'hijab' ? 'hijab' : H0 === 'curly' ? 'curly' : 'short';
+    const tc = document.createElement('canvas'), k = 220 / Math.max(img.naturalWidth, img.naturalHeight); tc.width = img.naturalWidth * k; tc.height = img.naturalHeight * k; tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height); F.faceThumb = tc.toDataURL('image/jpeg', .85);
+    busy(); showHuman(); render(); frameFace(); toast('بُني الرأس من صورتك');
+  } catch (e) { console.error(e); busy(); toast('تعذّرت قراءة الوجه: ' + esc(e && e.message || e)); }
+  finally { URL.revokeObjectURL(img.src); }
+}
+function frameFace() { const o = F.human; if (!o || !o.mk || !o.mk.eye) return; o.root.updateMatrixWorld(true); const p = o.mk.eye.getWorldPosition(new THREE.Vector3()); V.o.ty = p.y - .02; V.o.d = .75; V.o.ph = .03; V.o.th = .35; V.idle = performance.now() + 4000; }
 function remeasure() {
   F.R = measure(F.P, { h: F.h, sex: F.sex });
   if (F.R.ok) { F.spec = F.R.spec; if (F.tab === 'photo') showHuman(); } render();
@@ -221,6 +248,8 @@ function glbPanel() {
   <p class="note">${G.tris > 150000 ? 'النموذج ثقيل على الهاتف: الأنسب لكادر بين 20 و80 ألف مثلث للشخص.' : 'حجم مناسب لكادر.'}</p>
   <div class="row"><span>الخامات</span><div class="chips">${[4096, 2048, 1024, 512].map(n => chip(n, G.tex === n, `data-gk="tex" data-v="${n}"`)).join('')}</div></div>
   <div class="btns"><button class="btn pri" data-do="addGlb">أضف إلى مكتبة كادر</button><button class="btn" data-do="saveGlb">نزّل <bdi dir="ltr">GLB</bdi></button></div>
+  ${G.kind === 'person' ? `<h3>ملابس حقيقية</h3><p class="note">يركّب هذا النموذج (بملابسه وشكله) على الجسم ذي الهيكل العظمي، فيمشي ويجلس ويتكلم في كادر. ${F.spec && F.spec.face ? 'رأسه يُستبدل برأس صورة الوجه.' : 'أضف صورة وجه في «قياسات من صورة» ليُستبدل رأسه برأس متحرك التعابير.'} الأفضل نموذج واقف والذراعان بعيدتان قليلًا عن الجسم.</p>
+  <div class="btns"><button class="btn pri" data-do="dressScan">ألبسه للجسم الواقعي</button></div>` : ''}
   ${G.kind === 'person' && !G.skinned ? '<p class="note warn">النموذج بلا هيكل عظمي: سيظهر في كادر واقفًا وينزلق حين يمشي. تركيب الهيكل العظمي تلقائيًا هو المرحلة التالية من المصنع.</p>' : ''}
   ${G.kind === 'person' && G.skinned && !G.clips.some(c => /walk|run|idle/i.test(c.name)) ? '<p class="note">فيه هيكل عظمي لكن بلا حركات باسم <bdi dir="ltr">walk</bdi> أو <bdi dir="ltr">idle</bdi>: كادر يشغّل هذه الأسماء تلقائيًا حين يمشي الشخص أو يقف.</p>' : ''}`;
   return h;
@@ -375,7 +404,7 @@ function onClick(e) {
   const t = e.target.closest('button,[data-pick]'); if (!t || F.busy) return; const d = t.dataset;
   if (d.tab) { F.tab = d.tab; render(); if (F.tab === 'photo') { if (F.spec) showHuman(); else showDefault(); } else if (F.tab === 'glb' && F.G) placeGlb(); else if (F.tab === 'glb') show(null); return; }
   if (d.ai) { if (d.ai === 'res') AI.res = d.v; else if (d.ai === 'tex') AI.tex = +d.v; else if (d.ai === 'go') generateAI(); else if (d.ai === 'pick') $('#imgIn').click(), AI.picking = true; render(); return; }
-  if (d.pick) { $(d.pick === 'img' ? '#imgIn' : '#glbIn').click(); return; }
+  if (d.pick) { F.picking = d.pick; $(d.pick === 'glb' ? '#glbIn' : '#imgIn').click(); return; }
   if (d.sex) { F.sex = d.sex; if (F.spec) { F.spec.sex = d.sex; showHuman(true); } else showDefault(); render(); return; }
   if (d.k) { let v = d.v; if (d.k === 'sleeves' || d.k === 'real') v = +v; if (d.k === 'real') F.real = !!v; setSpec(d.k, v); render(); return; }
   if (d.mhh != null) { F.spec.mh = Object.assign({}, F.spec.mh, { head: d.mhh || undefined }); showHuman(true); render(); return; }
@@ -387,6 +416,10 @@ function onClick(e) {
 async function act(a) {
   try {
     if (a === 'remeasure') { remeasure(); toast('قُرئت الصورة من جديد'); }
+    else if (a === 'viewFace') frameFace();
+    else if (a === 'viewBody') { if (F.human) show(F.human.root); }
+    else if (a === 'demo') { F.demo = !F.demo; render(); }
+    else if (a === 'dropFace') { delete F.spec.face; F.faceThumb = null; showHuman(); render(); }
     else if (a === 'copyPrompt') { try { await navigator.clipboard.writeText(CARD_PROMPT); toast('نُسخ الطلب: الصقه مع الصورة في محادثة جديدة'); } catch (e) { $('#card').value = CARD_PROMPT; toast('انسخ الطلب من الخانة'); } F.cardOpen = true; }
     else if (a === 'applyCard') { const r = applyCard($('#card').value); F.cardOpen = true; if (r) { showHuman(); render(); toast('طُبّقت البطاقة: ' + r); } }
     else if (a === 'addPerson' || a === 'kadrFile') {
@@ -395,8 +428,10 @@ async function act(a) {
       if (a === 'addPerson') { await libSave(Object.assign({ fmt: 'kadr', added: Date.now() }, asset)); added(name); }
       else await saveFile(slug(name) + '.kadr', JSON.stringify({ kadr: 'asset', v: 1, assets: [asset] }, null, 1), 'application/json');
     }
-    else if (a === 'personGlb') { busy('أصدّر الشخصية…'); const o = buildHuman(F.spec); o.root.name = slug(F.name || 'kadr-person'); const b = await exportGLB(o.root, [], 1024); busy(); await saveFile(slug(F.name || 'person') + '.glb', b, 'model/gltf-binary'); }
+    else if (a === 'personGlb') { busy('أصدّر الشخصية مع الهيكل والتعابير والحركات…'); const b = await actorGlb(F.spec); busy(); await saveFile(slug(F.name || 'person') + '.glb', b, 'model/gltf-binary'); }
     else if (a === 'simplify') await simplify();
+    else if (a === 'dressScan') await dressScan();
+    else if (a === 'dropScan') { delete F.spec.scan; showHuman(); render(); }
     else if (a === 'reset') await resetGlb();
     else if (a === 'saveGlb') { busy('أصدّر النموذج…'); const b = await glbBytes(); busy(); await saveFile(slug(F.G.name) + '.glb', b, 'model/gltf-binary'); }
     else if (a === 'addGlb') {
@@ -427,7 +462,7 @@ function onInput(e) {
 function showDefault() { const s = Object.assign({}, F.sex === 'f' ? CAST.youngwoman : CAST.man, { h: F.h, sex: F.sex, real: F.real ? 1 : 0 }); const o = buildHuman(s); o.root.userData.dispose = 1; show(o.root); }
 function onFiles(files) {
   const f = files && files[0]; if (!f) return;
-  if (/\.glb$/i.test(f.name)) loadGlb(f); else if (/^image\//.test(f.type)) { if (F.tab === 'ai') AI.picking = true; loadPhoto(f); } else toast('أقبل صورة أو ملف <bdi dir="ltr">.glb</bdi>');
+  if (/\.glb$/i.test(f.name)) loadGlb(f); else if (/^image\//.test(f.type)) { const pk = F.picking; F.picking = null; if (pk === 'face') { loadFace(f); return; } if (F.tab === 'ai') AI.picking = true; loadPhoto(f); } else toast('أقبل صورة أو ملف <bdi dir="ltr">.glb</bdi>');
 }
 window.addEventListener('DOMContentLoaded', () => {
   initView(); render(); showDefault();
@@ -439,3 +474,161 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('dragleave', () => { const z = $('.drop'); if (z) z.classList.remove('over'); });
   window.addEventListener('drop', e => { e.preventDefault(); const z = $('.drop'); if (z) z.classList.remove('over'); onFiles(e.dataTransfer.files); });
 });
+
+/* ---------- an actor for other apps: GLB with a named skeleton, ARKit face shapes and six clips ---------- */
+const MIXAMO = { pelvis: 'Hips', spine: 'Spine', neck: 'Neck', head: 'Head', shoulderL: 'LeftShoulder', upperarmL: 'LeftArm', elbowL: 'LeftForeArmPivot', forearmL: 'LeftForeArm', shoulderR: 'RightShoulder', upperarmR: 'RightArm', elbowR: 'RightForeArmPivot', forearmR: 'RightForeArm', thighL: 'LeftUpLeg', shinL: 'LeftLeg', thighR: 'RightUpLeg', shinR: 'RightLeg', jaw: 'Jaw' };
+function bakeClips(o) {
+  const r = o.rig, fps = 15, clips = [], Q = new THREE.Quaternion(), E = new THREE.Euler();
+  const bones = { pelvis: r.pelvis, spine: r.spine, neck: r.neck, head: r.head, lSh: r.lSh, rSh: r.rSh, lEl: r.lEl, rEl: r.rEl, lHip: r.lHip, rHip: r.rHip, lKnee: r.lKnee, rKnee: r.rKnee };
+  const rest = {}; for (const k in bones) rest[k] = bones[k].position.clone();
+  const head = o.root.children.find(c => c.name === 'head' && c.morphTargetDictionary);
+  const make = (name, dur, pose) => {
+    const n = Math.round(dur * fps) + 1, times = Array.from({ length: n }, (_, i) => i / fps), tr = {}, pos = [], mo = {};
+    for (const k in bones) tr[k] = [];
+    for (const t of times) { const P = pose(t); for (const k in bones) { const e = P[k] || [0, 0, 0]; E.set(e[0], e[1], e[2]); Q.setFromEuler(E); tr[k].push(Q.x, Q.y, Q.z, Q.w); } const hp = P.hip || [0, 0, 0]; pos.push(rest.pelvis.x + hp[0], rest.pelvis.y + hp[1], rest.pelvis.z + hp[2]); if (head) for (const m in (P.face || {})) (mo[m] = mo[m] || []).push(P.face[m]); }
+    const tracks = Object.keys(bones).map(k => new THREE.QuaternionKeyframeTrack(bones[k].name + '.quaternion', times, tr[k]));
+    tracks.push(new THREE.VectorKeyframeTrack(bones.pelvis.name + '.position', times, pos));
+    if (head) for (const m in mo) { const key = head.morphTargetDictionary[m] !== undefined ? m : HEAD_ARKIT[m]; if (head.morphTargetDictionary[key] !== undefined) tracks.push(new THREE.NumberKeyframeTrack(`${head.name}.morphTargetInfluences[${key}]`, times, mo[m])); }
+    clips.push(new THREE.AnimationClip(name, dur, tracks));
+  };
+  const U = r.P.uLeg, S = Math.sin, arm = .07;
+  make('idle', 4, t => ({ lSh: [0, 0, arm + .02 * S(t * 1.6)], rSh: [0, 0, -arm - .02 * S(t * 1.6)], spine: [.02 * S(t * 1.6), 0, 0], head: [0, .08 * S(t * .7), 0], hip: [0, .004 * S(t * 1.6), 0], face: { blinkL: (t % 3.3) < .12 ? 1 : 0, blinkR: (t % 3.3) < .12 ? 1 : 0 } }));
+  make('walk', 1.1, t => { const p = t / 1.1 * 6.283, sw = S(p); return { lHip: [-.45 * sw, 0, 0], rHip: [.45 * sw, 0, 0], lKnee: [Math.max(0, -S(p - .9)) * .9 + .05, 0, 0], rKnee: [Math.max(0, S(p - .9)) * .9 + .05, 0, 0], lSh: [.35 * sw, 0, arm], rSh: [-.35 * sw, 0, -arm], lEl: [-.25, 0, 0], rEl: [-.25, 0, 0], spine: [.04, .08 * sw, 0], hip: [0, .02 * Math.abs(S(p)) - .01, 0] }; });
+  make('run', .7, t => { const p = t / .7 * 6.283, sw = S(p); return { lHip: [-.8 * sw - .1, 0, 0], rHip: [.8 * sw - .1, 0, 0], lKnee: [Math.max(0, -S(p - .7)) * 1.5 + .2, 0, 0], rKnee: [Math.max(0, S(p - .7)) * 1.5 + .2, 0, 0], lSh: [.7 * sw, 0, arm], rSh: [-.7 * sw, 0, -arm], lEl: [-1.3, 0, 0], rEl: [-1.3, 0, 0], spine: [.18, .12 * sw, 0], hip: [0, .04 * Math.abs(S(p)) - .03, 0] }; });
+  make('talk', 4, t => ({ lSh: [-.15 - .12 * S(t * 2.1), 0, arm + .05], rSh: [-.2 - .25 * Math.max(0, S(t * 1.7)), 0, -arm - .05], lEl: [-.5 - .2 * S(t * 2.1), 0, 0], rEl: [-.7 - .4 * Math.max(0, S(t * 1.7)), 0, 0], head: [.05 * S(t * 2.3), .1 * S(t * .9), 0], face: { jawOpen: Math.abs(S(t * 9)) * .5 * (.6 + .4 * S(t * 2.6)), browUp: Math.max(0, S(t * 1.3)) * .4, blinkL: (t % 2.9) < .12 ? 1 : 0, blinkR: (t % 2.9) < .12 ? 1 : 0 } }));
+  make('sit', 2, t => ({ lHip: [-1.5, 0, .05], rHip: [-1.5, 0, -.05], lKnee: [1.5, 0, 0], rKnee: [1.5, 0, 0], lSh: [-.35, 0, arm], rSh: [-.35, 0, -arm], lEl: [-.6, 0, 0], rEl: [-.6, 0, 0], spine: [-.05 + .015 * S(t * 3), 0, 0], hip: [0, -.92 * U * .55, -.05] }));
+  make('wave', 2.4, t => ({ rSh: [-.3, 0, -2.35], rEl: [-.9 + .35 * S(t * 9), 0, 0], lSh: [0, 0, arm], head: [0, -.1, .05], face: { smile: Math.min(1, t * 2) } }));
+  return clips;
+}
+async function actorGlb(spec) {
+  const o = buildHuman(spec); o.root.name = slug(F.name || 'kadr-actor');
+  const named = []; o.root.traverse(n => { if (n.isBone) { named.push([n, n.name]); n.name = MIXAMO[n.name] || (n.name ? n.name : 'Fix_' + named.length); } });
+  const head = o.root.children.find(c => c.name === 'head' && c.morphTargetDictionary);
+  /* the face texture loads in the background: wait for it */
+  const maps = []; o.root.traverse(n => { if (n.material) [].concat(n.material).forEach(m => m && m.map && maps.push(m.map)); });
+  for (let i = 0; i < 100 && maps.some(t => !t.image || (t.image.complete === false)); i++) await new Promise(r => setTimeout(r, 50));
+  if (head) { const d = {}; for (const k in head.morphTargetDictionary) d[HEAD_ARKIT[k] || k] = head.morphTargetDictionary[k]; head.morphTargetDictionary = d; }
+  const clips = o.real ? bakeClips(o) : [];
+  return exportGLB(o.root, clips, 2048);
+}
+
+/* ---------- real clothes: a scanned or generated person (TRELLIS, Hunyuan3D…) put on the rigged body ----------
+   1. the body is built from the current card, the scan is scaled to its height and centred on its hips
+   2. the arm angle (and front/back) that best matches the scan is searched
+   3. every scan vertex takes the bone weights of the nearest body points facing the same way
+   4. the scan is undone back into the body's rest pose, so the same skeleton moves both
+   With a face photo, the scan's own head is cut and the head made from the photo takes its place. */
+function gridOf(P, n, cell) {
+  const m = new Map(), key = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+  for (let i = 0; i < n; i++) { const k = key(Math.floor(P[i * 3] / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); let a = m.get(k); if (!a) m.set(k, a = []); a.push(i); }
+  return { near(x, y, z, r, cb) { const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) { const l = m.get(key(cx + a, cy + b, cz + c)); if (l) for (const i of l) cb(i); } } };
+}
+async function dressScan() {
+  const G = F.G; if (!G) return;
+  if (!F.spec) { F.spec = Object.assign({}, F.sex === 'f' ? CAST.youngwoman : CAST.man, { h: F.h || 175, sex: F.sex || 'm', real: 1 }); F.name = F.name || G.name; }
+  F.spec.real = 1; await realLoad();
+  const tick = (m) => { busy(m); return new Promise(r => setTimeout(r, 20)); };
+  await tick('أطابق النموذج مع الجسم…');
+  let ws = 0; G.scene.traverse(o => { if (o.isMesh) ws++; }); if (!ws) throw new Error('لا مجسّم في الملف');
+  if (G.tris > 60000) { G.keep = Math.max(2, Math.floor(60000 / G.tris * 100)); await simplify(); await tick('أطابق النموذج مع الجسم…'); }
+  const spec = Object.assign({}, F.spec); delete spec.scan;
+  const o = makeRealHuman(humanSpec(spec)); o.root.updateMatrixWorld(true);
+  let bm = null, headM = null; o.root.traverse(n => { if (n.isSkinnedMesh && n.name === 'body') bm = n; if (n.isSkinnedMesh && n.morphTargetDictionary) headM = n; });
+  const skel = bm.skeleton, bones = skel.bones, bg = bm.geometry, BP = bg.attributes.position.array, BI = bg.attributes.skinIndex.array, BW = bg.attributes.skinWeight.array, nb = bg.attributes.position.count;
+  const MS = bones.map(() => new THREE.Matrix4()), v3 = new THREE.Vector3(), t3 = new THREE.Vector3();
+  const pose = (a) => { o.rig.lSh.rotation.z = a; o.rig.rSh.rotation.z = -a; o.root.updateMatrixWorld(true); bones.forEach((b, k) => MS[k].multiplyMatrices(b.matrixWorld, skel.boneInverses[k]));
+    const out = new Float32Array(nb * 3); for (let i = 0; i < nb; i++) { v3.fromArray(BP, i * 3); let x = 0, y = 0, z = 0; for (let c = 0; c < 4; c++) { const w = BW[i * 4 + c]; if (!w) continue; t3.copy(v3).applyMatrix4(MS[BI[i * 4 + c]]); x += t3.x * w; y += t3.y * w; z += t3.z * w; } out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z; } return out; };
+  /* the scan, in metres, standing on the floor at the person's height (a little extra for the hair) */
+  G.h = Math.round((spec.h || 175) + 1.5); G.holder = G.holder || null; placeGlb(true); G.holder.updateMatrixWorld(true);
+  const parts = []; G.scene.traverse(m => { if (!m.isMesh) return; const g = m.geometry, n = g.attributes.position.count, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v3.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m.matrixWorld); v3.toArray(p, i * 3); }
+    const idx = g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i), mat = [].concat(m.material)[0] || {};
+    parts.push({ p, n, idx, uv: g.attributes.uv ? g.attributes.uv.array : null, map: mat.map || null, color: mat.color ? '#' + mat.color.getHexString() : '#888888' }); });
+  /* hips: centre the scan on the body's hips */
+  const hipY = o.rig.hipH, slice = (P, n) => { let x = 0, z = 0, k = 0; for (let i = 0; i < n; i++) if (Math.abs(P[i * 3 + 1] - hipY) < .05) { x += P[i * 3]; z += P[i * 3 + 2]; k++; } return k ? [x / k, z / k] : [0, 0]; };
+  const B0 = pose(0), bc = slice(B0, nb); parts.forEach(pt => { const sc = slice(pt.p, pt.n); for (let i = 0; i < pt.n; i++) { pt.p[i * 3] += bc[0] - sc[0]; pt.p[i * 3 + 2] += bc[1] - sc[1]; } });
+  /* which arm angle, and which way round, fits best */
+  const samp = []; parts.forEach((pt, j) => { for (let k = 0; k < 2500 / parts.length; k++) samp.push([j, Math.floor(Math.random() * pt.n)]); });
+  const fit = (BPp, flip) => { const gr = gridOf(BPp, nb, .04); let e = 0; for (const [j, i] of samp) { const P = parts[j].p; let x = P[i * 3], z = P[i * 3 + 2]; if (flip) { x = 2 * bc[0] - x; z = 2 * bc[1] - z; } const y = P[i * 3 + 1]; let d = 1e9; gr.near(x, y, z, 1, q => { const dx = BPp[q * 3] - x, dy = BPp[q * 3 + 1] - y, dz = BPp[q * 3 + 2] - z; d = Math.min(d, dx * dx + dy * dy + dz * dz); }); e += Math.min(Math.sqrt(d), .12); } return e / samp.length; };
+  let best = { e: 1e9 }; for (let a = 0; a <= .8; a += .1) { const BPp = pose(a); for (const flip of [false, true]) { const e = fit(BPp, flip); if (e < best.e) best = { e, a, flip }; } }
+  if (best.flip) parts.forEach(pt => { for (let i = 0; i < pt.n; i++) { pt.p[i * 3] = 2 * bc[0] - pt.p[i * 3]; pt.p[i * 3 + 2] = 2 * bc[1] - pt.p[i * 3 + 2]; } });
+  /* then each arm and leg on its own: lift, swing and elbow bend, so the body's limb sits inside the scan's sleeve or trouser leg */
+  let ns = 0; parts.forEach(pt => ns += pt.n); const SA = new Float32Array(ns * 3); { let o2 = 0; parts.forEach(pt => { SA.set(pt.p, o2); o2 += pt.n * 3; }); }
+  const sgr = gridOf(SA, ns, .03), dScan = (x, y, z) => { let d = 1e9; for (let r = 1; r <= 3 && d === 1e9; r++) sgr.near(x, y, z, r, q => { const dx = SA[q * 3] - x, dy = SA[q * 3 + 1] - y, dz = SA[q * 3 + 2] - z; d = Math.min(d, dx * dx + dy * dy + dz * dz); }); return Math.min(Math.sqrt(d), .15); };
+  const BGa = new Uint8Array(nb); { const go = { upperarmL: 1, forearmL: 1, upperarmR: 2, forearmR: 2, thighL: 3, shinL: 3, thighR: 4, shinR: 4 }; for (let i = 0; i < nb; i++) { let m = 0, b2 = 0; for (let c = 0; c < 4; c++) if (BW[i * 4 + c] > m) { m = BW[i * 4 + c]; b2 = BI[i * 4 + c]; } BGa[i] = go[bones[b2].name] || 0; } }
+  const subOf = g => { const L = []; for (let i = 0; i < nb; i++) if (BGa[i] === g) L.push(i); const st = Math.max(1, Math.floor(L.length / 350)); return L.filter((_, k) => k % st === 0); };
+  const cfg = { lShZ: best.a, rShZ: -best.a, lShX: 0, rShX: 0, lEl: 0, rEl: 0, lHipZ: 0, rHipZ: 0 };
+  const applyCfg = () => { const r = o.rig; r.lSh.rotation.set(cfg.lShX, 0, cfg.lShZ); r.rSh.rotation.set(cfg.rShX, 0, cfg.rShZ); r.lEl.rotation.x = -cfg.lEl; r.rEl.rotation.x = -cfg.rEl; r.lHip.rotation.z = cfg.lHipZ; r.rHip.rotation.z = cfg.rHipZ; o.root.updateMatrixWorld(true); bones.forEach((b, k) => MS[k].multiplyMatrices(b.matrixWorld, skel.boneInverses[k])); };
+  const errSub = L => { let e = 0; for (const i of L) { v3.fromArray(BP, i * 3); let x = 0, y = 0, z = 0; for (let c = 0; c < 4; c++) { const w = BW[i * 4 + c]; if (!w) continue; t3.copy(v3).applyMatrix4(MS[BI[i * 4 + c]]); x += t3.x * w; y += t3.y * w; z += t3.z * w; } e += dScan(x, y, z); } return e / Math.max(1, L.length); };
+  const R = (a, b, st) => { const o2 = []; for (let v = a; v <= b + 1e-9; v += st) o2.push(+v.toFixed(3)); return o2; };
+  /* arms: match the outer edge of the forearm band (beside the hips) left and right, then the forward swing from the same band */
+  const y0b = hipY - .06, y1b = hipY + .22, bandScan = sd => { let ex = sd > 0 ? -1e9 : 1e9; for (let i = 0; i < ns; i++) { const y = SA[i * 3 + 1]; if (y < y0b || y > y1b) continue; const x = SA[i * 3]; if (sd > 0 ? x > ex : x < ex) ex = x; } let zs = 0, k = 0; for (let i = 0; i < ns; i++) { const y = SA[i * 3 + 1], x = SA[i * 3]; if (y < y0b || y > y1b || Math.abs(x - ex) > .07) continue; zs += SA[i * 3 + 2]; k++; } return [ex, k ? zs / k : 0]; };
+  const bandBody = (g, sd) => { let ex = sd > 0 ? -1e9 : 1e9; const pts = []; for (let i = 0; i < nb; i++) { if (BGa[i] !== g) continue; v3.fromArray(BP, i * 3); let x = 0, y = 0, z = 0; for (let c = 0; c < 4; c++) { const w = BW[i * 4 + c]; if (!w) continue; t3.copy(v3).applyMatrix4(MS[BI[i * 4 + c]]); x += t3.x * w; y += t3.y * w; z += t3.z * w; } if (y < y0b || y > y1b) continue; pts.push(x, z); if (sd > 0 ? x > ex : x < ex) ex = x; } let zs = 0, k = 0; for (let j = 0; j < pts.length; j += 2) if (Math.abs(pts[j] - ex) < .07) { zs += pts[j + 1]; k++; } return [ex, k ? zs / k : 0, pts.length]; };
+  for (const [g, sd, kz, kx] of [[1, 1, 'lShZ', 'lShX'], [2, -1, 'rShZ', 'rShX']]) {
+    const [sx, sz] = bandScan(sd); let bE = 1e9, bA = cfg[kz];
+    for (const a of R(0, .9, .05)) { cfg[kz] = sd * a; cfg[kx] = 0; applyCfg(); const [bx, , np] = bandBody(g, sd); if (!np) continue; const e = Math.abs(bx - sx); if (e < bE) { bE = e; bA = sd * a; } }
+    cfg[kz] = bA; let bF = 1e9, bX = 0; for (const f of R(-.4, .4, .1)) { cfg[kx] = f; applyCfg(); const [, bz, np] = bandBody(g, sd); if (!np) continue; const e = Math.abs(bz - sz); if (e < bF) { bF = e; bX = f; } } cfg[kx] = bX; }
+  await tick('أنقل أوزان العظام إلى الملابس…');
+  applyCfg(); const BPp = (() => { const out2 = new Float32Array(nb * 3); for (let i = 0; i < nb; i++) { v3.fromArray(BP, i * 3); let x = 0, y = 0, z = 0; for (let c = 0; c < 4; c++) { const w = BW[i * 4 + c]; if (!w) continue; t3.copy(v3).applyMatrix4(MS[BI[i * 4 + c]]); x += t3.x * w; y += t3.y * w; z += t3.z * w; } out2[i * 3] = x; out2[i * 3 + 1] = y; out2[i * 3 + 2] = z; } return out2; })(), bgP = new THREE.BufferGeometry(); bgP.setAttribute('position', new THREE.BufferAttribute(BPp, 3)); bgP.setIndex(bg.index); bgP.computeVertexNormals(); const BN = bgP.attributes.normal.array, gr = gridOf(BPp, nb, .03);
+  /* limbs first: each scan point is given to the arm, leg or trunk whose bone line it hugs, so a hand by the thigh stays a hand */
+  const grpOf = { upperarmL: 1, forearmL: 1, upperarmR: 2, forearmR: 2, thighL: 3, shinL: 3, thighR: 4, shinR: 4 }, BG = new Uint8Array(nb);
+  for (let i = 0; i < nb; i++) { let m = 0, b2 = 0; for (let c = 0; c < 4; c++) if (BW[i * 4 + c] > m) { m = BW[i * 4 + c]; b2 = BI[i * 4 + c]; } BG[i] = grpOf[bones[b2].name] || 0; }
+  const wp = nm => { const b = bones.find(q => q.name === nm); return b ? new THREE.Vector3().setFromMatrixPosition(b.matrixWorld) : null; };
+  const far = (from, grp, nm) => { let d = 0, at = from.clone(); const bi = bones.findIndex(q => q.name === nm); for (let i = 0; i < nb; i++) { let m = 0, b2 = 0; for (let c = 0; c < 4; c++) if (BW[i * 4 + c] > m) { m = BW[i * 4 + c]; b2 = BI[i * 4 + c]; } if (b2 !== bi) continue; const dd = (BPp[i * 3] - from.x) ** 2 + (BPp[i * 3 + 1] - from.y) ** 2 + (BPp[i * 3 + 2] - from.z) ** 2; if (dd > d) { d = dd; at.set(BPp[i * 3], BPp[i * 3 + 1], BPp[i * 3 + 2]); } } return at; };
+  const SEG = []; const seg = (g, a, b) => { if (a && b) SEG.push({ g, a, b, r: 0, k: 0 }); };
+  for (const sd of ['L', 'R']) { const g = sd === 'L' ? 1 : 2, sh = wp('upperarm' + sd), el = wp('forearm' + sd); seg(g, sh, el); if (el) seg(g, el, far(el, g, 'forearm' + sd));
+    const h = sd === 'L' ? 3 : 4, hp = wp('thigh' + sd), kn = wp('shin' + sd); seg(h, hp, kn); if (kn) { const tip = far(kn, h, 'shin' + sd); seg(h, kn, new THREE.Vector3(kn.x, tip.y + .04, kn.z)); seg(h, new THREE.Vector3(kn.x, tip.y + .04, kn.z), tip); } }
+  const pv = wp('pelvis'), spv = wp('spine'), nk = wp('neck'), hd = wp('head'); seg(0, pv, spv); seg(0, spv, nk); seg(0, nk, hd); if (hd) seg(0, hd, hd.clone().add(new THREE.Vector3(0, .12, 0)));
+  const segD = (S, x, y, z) => { const ax = S.b.x - S.a.x, ay = S.b.y - S.a.y, az = S.b.z - S.a.z, L2 = ax * ax + ay * ay + az * az || 1e-9, t = Math.max(0, Math.min(1, ((x - S.a.x) * ax + (y - S.a.y) * ay + (z - S.a.z) * az) / L2)); return Math.hypot(x - S.a.x - ax * t, y - S.a.y - ay * t, z - S.a.z - az * t); };
+  for (let i = 0; i < nb; i++) { let bd = 1e9, bs = null; for (const S of SEG) { if (S.g !== BG[i]) continue; const d = segD(S, BPp[i * 3], BPp[i * 3 + 1], BPp[i * 3 + 2]); if (d < bd) { bd = d; bs = S; } } if (bs) { bs.r += bd; bs.k++; } }
+  SEG.forEach(S => { S.r = S.k ? S.r / S.k : .05; });
+  const limb = (x, y, z) => { const sc = [1e9, 1e9, 1e9, 1e9, 1e9]; for (const S of SEG) sc[S.g] = Math.min(sc[S.g], segD(S, x, y, z) - S.r); let b1 = 0; for (let g = 1; g < 5; g++) if (sc[g] < sc[b1]) b1 = g; let b2 = -1; for (let g = 0; g < 5; g++) if (g !== b1 && sc[g] - sc[b1] < .007 && (b2 < 0 || sc[g] < sc[b2])) b2 = g;
+    /* a limb mixes with the trunk only near its root (shoulder or hip): a hand by the hip stays all hand */
+    if (b2 >= 0 && (b1 === 0 || b2 === 0)) { const L = b1 || b2, rt = ROOTJ[L]; if (rt && Math.hypot(x - rt.x, y - rt.y, z - rt.z) > (L < 3 ? .075 : .11)) b2 = -1; }
+    let m2 = 1e9; for (let g = 0; g < 5; g++) if (g !== b1) m2 = Math.min(m2, sc[g] - sc[b1]); return [b1, b2, m2]; };
+  const ROOTJ = [null, wp('upperarmL'), wp('upperarmR'), wp('thighL'), wp('thighR')];
+  /* the head made from the photo replaces the scan's head */
+  let cutY = 1e9, hc = null; if (headM && spec.face) { const hp = headM.geometry.attributes.position.array; let yb = 1e9, sx = 0, sz = 0, k = 0; for (let i = 0; i < hp.length; i += 3) { yb = Math.min(yb, hp[i + 1]); sx += hp[i]; sz += hp[i + 2]; k++; } cutY = yb + .03; hc = [sx / k, sz / k]; }
+  const out = { q: .00025, parts: [], sig: Date.now().toString(36), a: +((cfg.lShZ - cfg.rShZ) / 2).toFixed(2) }, inv = new THREE.Matrix4(), Msum = new THREE.Matrix4();
+  for (const pt of parts) {
+    const n = pt.n, P = pt.p, tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(P, 3)); tg.setIndex(pt.idx); tg.computeVertexNormals(); const SN = tg.attributes.normal.array;
+    const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), rest = new Int16Array(n * 3), acc = new Map(), NBn = bones.length, DW = new Float32Array(n * NBn);
+    const nbr = Array.from({ length: n }, () => []); for (let t = 0; t < pt.idx.length; t += 3) { const a = pt.idx[t], b = pt.idx[t + 1], c = pt.idx[t + 2]; nbr[a].push(b, c); nbr[b].push(a, c); nbr[c].push(a, b); }
+    const LB = new Int8Array(n), L2 = new Int8Array(n); for (let i = 0; i < n; i++) { const r = limb(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); LB[i] = r[0]; L2[i] = r[1]; }
+    /* a lone point labelled unlike its surface neighbours (a cuff touching the hip) follows them: no threads from hand to hip */
+    /* islands: a small patch with one label inside a bigger one of another (fingers resting on the thigh) joins the patch around it */
+    for (let pass = 0; pass < 2; pass++) { const comp = new Int32Array(n).fill(-1), sizes = [], labs = []; for (let i = 0; i < n; i++) { if (comp[i] >= 0) continue; const c = sizes.length, st = [i]; comp[i] = c; let k = 0; while (st.length) { const v = st.pop(); k++; for (const j of nbr[v]) if (comp[j] < 0 && LB[j] === LB[i]) { comp[j] = c; st.push(j); } } sizes.push(k); labs.push(LB[i]); }
+      const nbC = sizes.map(() => new Map()); for (let i = 0; i < n; i++) for (const j of nbr[i]) if (comp[j] !== comp[i]) nbC[comp[i]].set(comp[j], (nbC[comp[i]].get(comp[j]) || 0) + 1);
+      const to = sizes.map((k, c) => { let bc = -1, bv = 0; nbC[c].forEach((v, c2) => { if (v > bv) { bv = v; bc = c2; } }); return bc >= 0 && k < sizes[bc] * .35 && k < 4000 ? labs[bc] : -1; });
+      for (let i = 0; i < n; i++) if (to[comp[i]] >= 0) LB[i] = to[comp[i]]; }
+    for (let it = 0; it < 6; it++) { const nx = Int8Array.from(LB); for (let i = 0; i < n; i++) { const L = nbr[i]; if (!L.length) continue; const cnt = [0, 0, 0, 0, 0]; for (const j of L) cnt[LB[j]]++; let m = LB[i]; for (let g = 0; g < 5; g++) if (cnt[g] > cnt[m]) m = g; if (cnt[m] > L.length * .6) nx[i] = m; } LB.set(nx); }
+    for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], cand = [], g1 = LB[i], g2 = L2[i] >= 0 && L2[i] !== g1 && (g1 === 0 || L2[i] === 0) ? L2[i] : -1;
+      for (let r = 1; r <= 9 && cand.length < 4; r += (r < 4 ? 1 : 2)) { cand.length = 0; gr.near(x, y, z, r, q => { if (BG[q] !== g1 && BG[q] !== g2) return; const dx = BPp[q * 3] - x, dy = BPp[q * 3 + 1] - y, dz = BPp[q * 3 + 2] - z, dot = BN[q * 3] * SN[i * 3] + BN[q * 3 + 1] * SN[i * 3 + 1] + BN[q * 3 + 2] * SN[i * 3 + 2]; cand.push([dx * dx + dy * dy + dz * dz + (dot < .2 ? .0025 * (1.2 - dot) : 0), q]); }); }
+      cand.sort((a, b) => a[0] - b[0]); let tot = 0;
+      for (const [d2, q] of cand.slice(0, 6)) { const w0 = 1 / (Math.sqrt(d2) + .004); for (let c = 0; c < 4; c++) { const w = BW[q * 4 + c] * w0; if (w > 0) { DW[i * NBn + BI[q * 4 + c]] += w; tot += w; } } }
+      if (tot > 0) for (let k = 0; k < NBn; k++) DW[i * NBn + k] /= tot; else DW[i * NBn + 1] = 1; }
+    /* a few rounds of averaging with the neighbours: no torn seams where a sleeve meets the side */
+    for (let it = 0; it < 4; it++) { const D2 = new Float32Array(DW); for (let i = 0; i < n; i++) { const L = nbr[i]; if (!L.length) continue; for (let k = 0; k < NBn; k++) { let m = 0; for (const j of L) m += DW[j * NBn + k]; D2[i * NBn + k] = DW[i * NBn + k] * .5 + m / L.length * .5; } } DW.set(D2); }
+    const BGRP = bones.map(b => ({ upperarmL: 1, forearmL: 1, upperarmR: 2, forearmR: 2, thighL: 3, shinL: 3, thighR: 4, shinR: 4 })[b.name] || 0);
+    for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; acc.clear();
+      /* away from its root joint a limb point listens to its own limb's bones only: a few per cent of hip on a forearm becomes a torn sleeve when the arm is raised */
+      const g = LB[i], rt = ROOTJ[g], nearRoot = g > 0 && rt && Math.hypot(x - rt.x, y - rt.y, z - rt.z) < (g < 3 ? .1 : .13);
+      let nearL = 0; if (g === 0) for (let L = 1; L < 5; L++) { const r2 = ROOTJ[L]; if (r2 && Math.hypot(x - r2.x, y - r2.y, z - r2.z) < (L < 3 ? .1 : .13)) nearL = L; }
+      for (let k = 0; k < NBn; k++) { const w = DW[i * NBn + k]; if (!(w > 0)) continue; const bg2 = BGRP[k]; if (g > 0 ? (bg2 === g || (nearRoot && bg2 === 0)) : (bg2 === 0 || bg2 === nearL)) acc.set(k, w); }
+      if (!acc.size) for (let k = 0; k < NBn; k++) if (DW[i * NBn + k] > 0) acc.set(k, DW[i * NBn + k]);
+      const top = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).filter((e, c, A) => e[1] / A[0][1] > .02), tw = top.reduce((s2, e) => s2 + e[1], 0) || 1;
+      const qw = top.map(e => Math.floor(e[1] / tw * 255)); qw[0] += 255 - qw.reduce((s2, u) => s2 + u, 0); /* the bytes add up to exactly 255 */
+      top.forEach(([b], c) => { si[i * 4 + c] = b; sw[i * 4 + c] = qw[c]; });
+      if (!top.length) { si[i * 4] = 1; sw[i * 4] = 255; }
+      /* back to the rest pose: undo the blend of the bones that move it */
+      const e = Msum.elements; e.fill(0); for (let c = 0; c < 4; c++) { const w = sw[i * 4 + c] / 255; if (!w) continue; const me = MS[si[i * 4 + c]].elements; for (let k = 0; k < 16; k++) e[k] += me[k] * w; }
+      inv.copy(Msum).invert(); v3.set(x, y, z).applyMatrix4(inv); rest[i * 3] = Math.round(v3.x / out.q); rest[i * 3 + 1] = Math.round(v3.y / out.q); rest[i * 3 + 2] = Math.round(v3.z / out.q); }
+    /* triangles of the scan's head go when the photo head is used */
+    const keep = []; for (let t = 0; t < pt.idx.length; t += 3) { const a = pt.idx[t], b = pt.idx[t + 1], c = pt.idx[t + 2]; if (hc) { const cy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, cx = (P[a * 3] + P[b * 3] + P[c * 3]) / 3 - hc[0], cz = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 - hc[1]; if (cy > cutY && cx * cx + cz * cz < .016) continue; } keep.push(a, b, c); }
+    const I = n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), U = pt.uv ? Uint16Array.from(pt.uv, u => Math.round(Math.max(0, Math.min(1, u)) * 65535)) : null;
+    let tex = null; if (pt.map && pt.map.image) { const im = pt.map.image, sz = Math.min(G.tex || 1024, 2048), cv = document.createElement('canvas'); cv.width = cv.height = sz; cv.getContext('2d').drawImage(im, 0, 0, sz, sz); tex = cv.toDataURL('image/jpeg', .88); }
+    out.parts.push({ p: bytesToB64(new Uint8Array(rest.buffer)), i: bytesToB64(new Uint8Array(I.buffer)), i32: I instanceof Uint32Array ? 1 : 0, uv: U ? bytesToB64(new Uint8Array(U.buffer)) : null, si: bytesToB64(si), sw: bytesToB64(sw), tex, c: pt.color });
+    await tick('أنقل أوزان العظام إلى الملابس…');
+  }
+  F.spec.scan = out; F.tab = 'photo'; busy(); showHuman(); render();
+  toast(`أُلبس النموذج للجسم (زاوية الذراعين ${Math.round(out.a * 57)}°${best.flip ? '، وأُدير نصف دورة' : ''}). جرّب «حرّك الوجه» أو أضفه إلى كادر.`);
+}

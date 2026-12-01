@@ -383,6 +383,11 @@ function makeMouth(r, lipC) {
   return { mesh, update };
 }
 function makeHuman(s) {
+  /* garments this simple body draws with its nearest cousin */
+  if (s.btype === 'dress') s = Object.assign({}, s, { btype: 'skirt', bot: s.top });
+  if (s.btype === 'kaftan') s = Object.assign({}, s, { btype: 'djellaba' });
+  if (s.outer === 'suit') s = Object.assign({}, s, { outer: 'jacket', bot: s.outerC || s.bot, acc: Object.assign({}, s.acc, { tie: 1 }) });
+  if (s.outer === 'hoodie') s = Object.assign({}, s, { outer: 'jacket' });
   const ch = s.age === 'child', fem = s.sex ? s.sex === 'f' : !!FEM[s.type];
   const P = ch ? { hr: .108, neck: .035, torso: .34, uLeg: .27, lLeg: .25, foot: .05, uArm: .19, fArm: .17, sh: .135, hipW: .075, lr: .04 }
     : { hr: .115, neck: .06, torso: .55, uLeg: .42, lLeg: .4, foot: .06, uArm: .3, fArm: .27, sh: fem ? .175 : .19, hipW: fem ? .102 : .095, lr: fem ? .047 : .052 };

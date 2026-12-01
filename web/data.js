@@ -225,8 +225,8 @@ const SKINS = ['#f1cfb0', '#e0b18c', '#c99a74', '#b07a52', '#8a5a3a', '#5e3b26']
 const HAIRC = ['#1b1410', '#3a2418', '#6b4226', '#b07a3e', '#d9c08a', '#dcd7cd', '#7a2a1f'];
 const CLOTH = ['#ece5d6', '#1f2226', '#44502f', '#2f3b52', '#3d7bb8', '#b5523b', '#e7a83a', '#7a3b5a', '#8b7b5c', '#5d6f78', '#2f6f5f', '#c23b2e'];
 const HAIRS = { bald: 'أصلع', short: 'قصير', curly: 'مجعّد', long: 'طويل', ponytail: 'ذيل حصان', bun: 'كعكة', hijab: 'حجاب' };
-const BTYPES = { pants: 'سروال', shorts: 'شورت', skirt: 'تنورة', djellaba: 'جلابة' };
-const OUTERS = { none: 'بدون', jacket: 'سترة', vest: 'صدرية (جيلي)', coat: 'معطف أو وزرة' };
+const BTYPES = { pants: 'سروال', shorts: 'شورت', skirt: 'تنورة', dress: 'فستان', djellaba: 'جلابة', kaftan: 'قفطان' };
+const OUTERS = { none: 'بدون', jacket: 'سترة', suit: 'بذلة رسمية', vest: 'صدرية (جيلي)', hoodie: 'هودي', coat: 'معطف أو وزرة' };
 const ACCS = { glasses: 'نظارات', cap: 'قبعة', strawhat: 'قبعة قش', fez: 'طربوش', beard: 'لحية', mustache: 'شارب', tie: 'ربطة عنق', backpack: 'حقيبة ظهر', cane: 'عكاز' };
 const CAM_COLORS = ['#f2a23a', '#79c4e6', '#ef7f37', '#b7e07a', '#e68ac4', '#efe3cf', '#9b8cff', '#5ad0b4'];
 

@@ -2,27 +2,25 @@
 /* مصنع الشخصيات — محرك القياسات.
    يقرأ صورة كاملة لشخص واقف: نقاط الجسم والوجه (MediaPipe Pose، رخصة Apache 2.0، تعمل على الجهاز بلا إنترنت)
    وقناع الشخص، ثم يقيس النِّسب ويأخذ الألوان من مواضعها، ويحوّل ذلك إلى إعدادات شخصية كادر. */
-const MEAS = { pose: null, wait: null };
+const MEAS = { pose: null };
 
 async function poseReady() {
   if (MEAS.pose) return MEAS.pose;
-  const p = new Pose({ locateFile: f => 'vendor/pose/' + f });
-  p.setOptions({ modelComplexity: 1, smoothLandmarks: false, enableSegmentation: true, smoothSegmentation: false, minDetectionConfidence: .4, minTrackingConfidence: .4 });
-  p.onResults(r => { if (MEAS.wait) { const w = MEAS.wait; MEAS.wait = null; w(r); } });
-  await p.initialize(); MEAS.pose = p; return p;
+  const { FilesetResolver, PoseLandmarker } = await import('./vendor/mediapipe/vision_bundle.mjs');
+  const base = new URL('vendor/mediapipe/', document.baseURI).href, fs = await FilesetResolver.forVisionTasks(base.replace(/\/$/, ''));
+  MEAS.pose = await PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: base + 'pose_landmarker_full.task', delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: .4 });
+  return MEAS.pose;
 }
 /* image → a working canvas no larger than 1400 px, its pixels, the landmarks and the person mask at the same size */
 async function readPhoto(img) {
   const k = Math.min(1, 1400 / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
-  const w = Math.round((img.naturalWidth || img.width) * k), h = Math.round((img.naturalHeight || img.height) * k);
+  const w = Math.round((img.naturalWidth || img.width) * k / 4) * 4, h = Math.round((img.naturalHeight || img.height) * k / 4) * 4; /* MediaPipe's mask wants widths in steps of 4 */
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
-  const p = await poseReady();
-  p.reset && p.reset();
-  const r = await new Promise((res, rej) => { MEAS.wait = res; p.send({ image: cv }).catch(e => { MEAS.wait = null; rej(e); }); });
-  if (!r || !r.poseLandmarks) return { w, h, cv, px: g.getImageData(0, 0, w, h).data, lm: null };
-  const mc = document.createElement('canvas'); mc.width = w; mc.height = h; const mg = mc.getContext('2d', { willReadFrequently: true });
-  let mk = null; if (r.segmentationMask) { mg.drawImage(r.segmentationMask, 0, 0, w, h); const d = mg.getImageData(0, 0, w, h).data; mk = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) mk[i] = Math.max(d[i * 4], d[i * 4 + 3] < 255 ? d[i * 4 + 3] : 0); }
-  return { w, h, cv, px: g.getImageData(0, 0, w, h).data, lm: r.poseLandmarks.map(q => ({ x: q.x * w, y: q.y * h, v: q.visibility == null ? 1 : q.visibility })), mk };
+  const p = await poseReady(), bmp = await createImageBitmap(cv), r = p.detect(bmp), px = g.getImageData(0, 0, w, h).data; bmp.close && bmp.close();
+  if (!r || !r.landmarks || !r.landmarks.length) return { w, h, cv, px, lm: null };
+  let mk = null; const M = r.segmentationMasks && r.segmentationMasks[0];
+  if (M) { const f = M.getAsFloat32Array(), mw = M.width, mh = M.height; mk = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mk[y * w + x] = Math.round(255 * f[Math.min(mh - 1, Math.floor(y * mh / h)) * mw + Math.min(mw - 1, Math.floor(x * mw / w))]); M.close(); }
+  return { w, h, cv, px, lm: r.landmarks[0].map(q => ({ x: q.x * w, y: q.y * h, v: q.visibility == null ? 1 : q.visibility })), mk };
 }
 
 /* ---------- colour helpers ---------- */

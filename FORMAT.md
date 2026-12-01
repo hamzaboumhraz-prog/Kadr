@@ -145,6 +145,12 @@
 
 **الشخص** (`person`): `person: { "h": 174, "build": 1, "skin": "#b98a66", "hair": "short|long|curly|bun|ponytail|hijab|bald", "hairC", "top", "bot", "btype": "pants|skirt|shorts|djellaba", "sleeves": 0|1, "outer": "jacket|vest|coat", "outerC" (`vest` صدرية فوق القميص: الصدر بلون `outerC` والذراعان بلون `top`), "sex": "m|f", "shoe", "real": 1 (الجسم الواقعي), "mh": { "muscle": 0…1, "shoulders", "bust", "waist", "hips", "belly", "arms", "thighs", "legs", "face": −1…1, "head": "oval|round|square|rectangular|triangular|diamond" }, "acc": { "fez": 1, "beard": 1, "mustache": 1, "glasses": 1, "cap": 1, "strawhat": 1, "tie": 1, "cane": 1, "backpack": 1 } }`
 
+قيم أخرى للمظهر: `btype` أيضًا `dress` (فستان بلون `top`) و`kaftan` (قفطان بمضمّة)، و`outer` أيضًا `suit` (بذلة بلون `outerC` مع ربطة عنق) و`hoodie`. والشعر مع رأس الصورة: `buzz` `short` `side` `slick` `curly` `curlyMid` `afro` `wavy` `bob` `long` `longWavy` `ponytail` `bun` `bald` `hijab`.
+
+`face` (يصنعه المصنع من صورة وجه): `{ "v": إزاحات رؤوس الرأس (base64 من Int16 بدقة `q`)، "q": 0.00001، "j": مفاصل الرأس، "tex": خامة الوجه (JPEG)، "iris": لون القزحية، "skin": لون البشرة، "sig": معرّف }`. يحتاج `real: 1`.
+
+`scan` (ملابس حقيقية يصنعها المصنع من مجسّم GLB): `{ "q": 0.00025، "parts": [{ "p": المواضع في وضع الراحة (Int16)، "i": المثلثات، "uv"، "si" و"sw": العظام وأوزانها (Uint8)، "tex": الخامة }]، "sig" }`. يحلّ محل الجسم والملابس المرسومة.
+
 ## النماذج ثلاثية الأبعاد (`.glb`)
 
 يقبل كادر أيضًا نماذج `.glb` (من Blender أو مواقع النماذج المجانية مثل Sketchfab وPoly Pizza وMixamo). عند الاستيراد تختار: الاسم، النوع (مكان كامل، شيء، حيوان، شخص)، الحجم، واتجاه الوجه. النموذج الكبير (أعرض من 5 أمتار) يُقترح تلقائيًا كـ«مكان كامل»: يصبح مكانًا ثابتًا مثل أماكن التطبيق، وتختفي سقوفه حين تنظر من فوق.
